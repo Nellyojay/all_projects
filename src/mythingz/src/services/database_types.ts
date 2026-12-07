@@ -162,12 +162,13 @@ export type SharedBudgetItem = {
   budget_id: number;
   template_item_id: number | null;
   name: string;
-  allocated_amount: number;
+  quantity: number;
+  allocated_expense_amount: number;
+  allocated_budget_amount: number;
   actual_amount: number;
   refunded_amount: number;
   remaining_amount: number;
   notes: string;
-  description: string;
   position: number;
 };
 export type BudgetAlert = {

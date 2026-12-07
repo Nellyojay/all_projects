@@ -26,7 +26,7 @@ type SharedBudgetManagerProps = {
   onCreateHandled: () => void;
   onOpenExpense: (transactionId: number) => void;
 };
-type DraftItem = { draftId: number; name: string; allocatedAmount: string };
+type DraftItem = { draftId: number; name: string; allocatedAmount: number | null; quantity: number | null };
 type UnallocatedExpense = Transaction & { unallocated_amount: number };
 
 let nextDraftItemId = 0;
@@ -45,7 +45,15 @@ function dateAfterMonth() {
 }
 
 function emptyDraftItem(): DraftItem {
-  return { draftId: ++nextDraftItemId, name: '', allocatedAmount: '' };
+  return { draftId: ++nextDraftItemId, name: '', allocatedAmount: null, quantity: 1 };
+}
+
+function numberFromInput(value: string) {
+  return value.trim() ? Number(value.replace(/,/g, '')) : null;
+}
+
+function inputValue(value: number | null) {
+  return value === null || Number.isNaN(value) ? '' : String(value);
 }
 
 function statusLabel(status: string) {
@@ -108,7 +116,7 @@ export function SharedBudgetManager({
     void getSharedBudgetItems(selectedBudgetId).then((items) => {
       if (!active) return;
       setSelectedBudgetItems({ budgetId: selectedBudgetId, items });
-      setAllocationDrafts(Object.fromEntries(items.map((item) => [item.id, String(item.allocated_amount)])));
+      setAllocationDrafts(Object.fromEntries(items.map((item) => [item.id, String(item.allocated_expense_amount)])));
     }).catch((reason: unknown) => {
       console.error('Unable to load shared budget items', reason);
       if (active) {
@@ -158,10 +166,17 @@ export function SharedBudgetManager({
         description,
         startDate,
         endDate,
-        items: draftItems.map((item) => ({
-          name: item.name,
-          allocatedAmount: Number(item.allocatedAmount),
-        })),
+        items: draftItems.map((item) => {
+          const quantity = item.quantity ?? 1;
+          if (!Number.isSafeInteger(quantity) || quantity < 1) {
+            throw new Error('Quantities must be whole numbers greater than zero.');
+          }
+          return {
+            name: item.name,
+            allocatedAmount: item.allocatedAmount ?? 0,
+            quantity,
+          };
+        }),
       });
       resetDraft();
       onCreateHandled();
@@ -284,16 +299,16 @@ export function SharedBudgetManager({
                 editorKey: `normal-${item.draftId}`,
                 text: item.name,
                 done: false,
-                price: item.allocatedAmount,
-                quantity: '1',
+                price: inputValue(item.allocatedAmount),
+                quantity: inputValue(item.quantity),
               }))}
               onItemsChange={(action) => setDraftItems((current) => {
                 const itemized = current.map((item) => ({
                   editorKey: `normal-${item.draftId}`,
                   text: item.name,
                   done: false,
-                  price: item.allocatedAmount,
-                  quantity: '1',
+                  price: inputValue(item.allocatedAmount),
+                  quantity: inputValue(item.quantity),
                 }));
                 const next = typeof action === 'function' ? action(itemized) : action;
                 const currentByKey = new Map(current.map((item) => [`normal-${item.draftId}`, item]));
@@ -302,12 +317,13 @@ export function SharedBudgetManager({
                   return {
                     draftId: previous?.draftId ?? ++nextDraftItemId,
                     name: item.text,
-                    allocatedAmount: item.price,
+                    allocatedAmount: numberFromInput(item.price),
+                    quantity: numberFromInput(item.quantity),
                   };
                 });
               })}
               monochrome
-              showQuantity={false}
+              showQuantity={true}
               itemsLabel="BUDGET ITEMS"
               totalLabel="Budget total"
             />
@@ -415,17 +431,18 @@ export function SharedBudgetManager({
                 <span className="normal-budget-item-copy">
                   <strong>{item.name}</strong>
                   <span className="normal-budget-muted">
-                    {money(item.actual_amount)} in expenses · {money(item.remaining_amount)} remaining
+                    {item.quantity} × {money(item.allocated_expense_amount)} each · {money(item.allocated_budget_amount)} allocated ·
+                    {' '}{money(item.actual_amount)} in expenses · {money(item.remaining_amount)} remaining
                   </span>
                 </span>
                 {selectedBudget.status !== 'closed' ? (
                   <div className="normal-budget-allocation-control">
                     <input
-                      aria-label={`Allocation for ${item.name}`}
+                      aria-label={`Unit allocation for ${item.name}`}
                       type="number"
                       min="0"
                       step="1"
-                      value={allocationDrafts[item.id] ?? String(item.allocated_amount)}
+                      value={allocationDrafts[item.id] ?? String(item.allocated_expense_amount)}
                       onChange={(event) => {
                         const value = event.currentTarget.value;
                         setAllocationDrafts((drafts) => ({
@@ -437,7 +454,7 @@ export function SharedBudgetManager({
                     />
                     <button type="button" onClick={() => void saveAllocation(item)} className="normal-budget-action">Save</button>
                   </div>
-                ) : <strong>{money(item.allocated_amount)}</strong>}
+                ) : <strong>{money(item.allocated_budget_amount)}</strong>}
               </div>
             )) : !loadingSelectedItems ? (
               <p className="normal-budget-muted">No items have been added to this budget.</p>

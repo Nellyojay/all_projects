@@ -134,24 +134,25 @@ export type Database = {
         legacy_period_id: number | null;
         updated_at: string;
         closed_at: string | null;
-      }, 'user_id' | 'name' | 'type' | 'status' | 'created_at' | 'updated_at'>;
+      }, 'user_id' | 'name' | 'type' | 'status' | 'updated_at'>;
       budget_items: Table<OwnedId & TimestampColumns & {
         budget_id: number;
         template_item_id: number | null;
         name: string;
-        allocated_amount: number;
+        allocated_expense_amount: number;
+        quantity: number;
+        allocated_budget_amount: number;
         original_amount: number;
         rollover_amount: number;
         saved_amount: number;
         rollover: 'reset' | 'carry' | 'save';
         alert_thresholds: number[];
         notes: string;
-        description: string;
         metadata_json: Json;
         position: number;
         source_list_id: number | null;
         updated_at: string;
-      }, 'user_id' | 'budget_id' | 'name' | 'allocated_amount' | 'created_at' | 'updated_at'>;
+      }, 'user_id' | 'budget_id' | 'name' | 'allocated_expense_amount' | 'updated_at'>;
       budget_period_items: Table<OwnedId & {
         period_id: number;
         template_item_id: number | null;

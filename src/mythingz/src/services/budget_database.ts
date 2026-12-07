@@ -24,7 +24,7 @@ export type NormalBudgetDraft = {
   description?: string;
   startDate: string;
   endDate: string;
-  items: { name: string; allocatedAmount: number }[];
+  items: { name: string; allocatedAmount: number; quantity: number }[];
 };
 
 export type SharedBudgetFilter = {
@@ -85,6 +85,9 @@ function validateNormalBudget(draft: NormalBudgetDraft) {
     if (!item.name.trim()) throw new Error('Every budget item needs a name.');
     if (!Number.isSafeInteger(item.allocatedAmount) || item.allocatedAmount < 0) {
       throw new Error('Budget allocations must be whole, non-negative amounts.');
+    }
+    if (!Number.isSafeInteger(item.quantity) || item.quantity < 1) {
+      throw new Error('Quantities must be whole numbers greater than zero.');
     }
   }
 }
@@ -218,8 +221,6 @@ export async function saveBudgetRefund(
 export async function createNormalBudget(draft: NormalBudgetDraft) {
   validateNormalBudget(draft);
   const timestamp = currentTimestamp();
-  const totalAllocated = draft.items.reduce((sum, item) => sum + item.allocatedAmount, 0);
-  if (!Number.isSafeInteger(totalAllocated)) throw new Error('The total budget allocation is too large.');
   const status = draft.startDate > today()
     ? 'upcoming'
     : draft.endDate < today() ? 'awaiting_review' : 'active';
@@ -228,26 +229,24 @@ export async function createNormalBudget(draft: NormalBudgetDraft) {
     type: 'normal',
     start_date: draft.startDate,
     end_date: draft.endDate,
-    total_allocated: totalAllocated,
     status,
     description: draft.description?.trim() ?? '',
-    created_at: timestamp,
     updated_at: timestamp,
   });
   for (const [position, item] of draft.items.entries()) {
     await budgetsApi.budgetItems.create({
       budget_id: budget.id,
       name: item.name.trim(),
-      allocated_amount: item.allocatedAmount,
+      allocated_expense_amount: 0,
+      quantity: item.quantity,
+      allocated_budget_amount: item.allocatedAmount,
       original_amount: item.allocatedAmount,
       rollover_amount: 0,
       saved_amount: 0,
       rollover: 'reset',
       alert_thresholds: [],
-      description: '',
       metadata_json: {},
       position,
-      created_at: timestamp,
       updated_at: timestamp,
     });
   }
@@ -334,7 +333,7 @@ export async function getSharedBudgetItems(budgetId: number) {
         ...item,
         actual_amount: actual,
         refunded_amount: refunded,
-        remaining_amount: item.allocated_amount - actual,
+        remaining_amount: item.allocated_budget_amount - actual,
         notes: item.notes ?? '',
       };
     });
@@ -358,20 +357,24 @@ export async function adjustSharedBudgetItem(
   if (budget.status === 'closed' || budget.status === 'cancelled') {
     throw new Error('Reopen the budget before adjusting its allocation.');
   }
+  const updatedAllocatedAmount = newAmount * item.quantity;
+  if (!Number.isSafeInteger(updatedAllocatedAmount)) {
+    throw new Error('The total budget allocation is too large.');
+  }
   const actual = actualTotalsByItem.get(item.id) ?? 0;
-  if (newAmount < actual && !confirmBelowActual) {
+  if (updatedAllocatedAmount < actual && !confirmBelowActual) {
     throw new Error('The new allocation is below current spending. Confirm the reduction to continue.');
   }
   const timestamp = currentTimestamp();
   await budgetsApi.itemAdjustments.create({
     budget_item_id: item.id,
-    previous_amount: item.allocated_amount,
-    new_amount: newAmount,
-    difference: newAmount - item.allocated_amount,
+    previous_amount: item.allocated_budget_amount,
+    new_amount: updatedAllocatedAmount,
+    difference: updatedAllocatedAmount - item.allocated_budget_amount,
     reason: reason.trim(),
     created_at: timestamp,
   });
-  if (!await budgetsApi.budgetItems.update(item.id, { allocated_amount: newAmount, updated_at: timestamp })) {
+  if (!await budgetsApi.budgetItems.update(item.id, { allocated_expense_amount: newAmount, updated_at: timestamp })) {
     throw new Error('This normal budget item no longer exists.');
   }
 }
@@ -823,21 +826,21 @@ export async function getSharedBudgetAnalysis(filter: SharedBudgetFilter = {}) {
     start_date: budget.start_date,
     end_date: budget.end_date,
     ...item,
-    utilization_percent: item.allocated_amount > 0
-      ? item.actual_amount / item.allocated_amount * 100
+    utilization_percent: item.allocated_budget_amount > 0
+      ? item.actual_amount / item.allocated_budget_amount * 100
       : item.actual_amount > 0 ? 100 : 0,
   })));
   const unallocatedExpenses = await getUnallocatedExpenses(filter);
-  const allocated = comparisons.reduce((sum, item) => sum + item.allocated_amount, 0);
+  const allocated = comparisons.reduce((sum, item) => sum + item.allocated_budget_amount, 0);
   const actual = comparisons.reduce((sum, item) => sum + item.actual_amount, 0);
   const refunded = itemGroups.flatMap(({ items }) => items)
     .reduce((sum, item) => sum + item.refunded_amount, 0);
   return {
     budgets,
     comparisons,
-    overBudgetItems: comparisons.filter((item) => item.actual_amount > item.allocated_amount),
+    overBudgetItems: comparisons.filter((item) => item.actual_amount > item.allocated_budget_amount),
     underutilizedItems: comparisons.filter((item) =>
-      item.allocated_amount > 0 && item.actual_amount / item.allocated_amount < 0.5),
+      item.allocated_budget_amount > 0 && item.actual_amount / item.allocated_budget_amount < 0.5),
     totalAllocated: allocated,
     actualSpending: actual,
     totalRefunds: refunded,
@@ -962,7 +965,7 @@ export async function getBudgetItemsForExpenseDate(date: string) {
         start_date: budget.start_date,
         end_date: budget.end_date,
         period_status: budget.status,
-        final_amount: item.allocated_amount,
+        final_amount: item.allocated_budget_amount,
         actual_amount: actual,
         refunded_amount: refunded,
       };
@@ -1047,9 +1050,9 @@ async function updateSharedBudgetThresholdAlerts(budgetItemId: number) {
     budgetsApi.itemAlerts.list(),
   ]);
   const item = items.find((row) => row.id === budgetItemId);
-  if (!item || item.allocated_amount <= 0) return;
+  if (!item || item.allocated_budget_amount <= 0) return;
   const actual = actualTotalsByItem.get(budgetItemId) ?? 0;
-  const percentage = actual / item.allocated_amount * 100;
+  const percentage = actual / item.allocated_budget_amount * 100;
   const mapping = (await budgetsApi.legacyBudgetItemMap.list()).find((row) => row.budget_item_id === budgetItemId);
   for (const threshold of item.alert_thresholds) {
     if (percentage >= threshold
