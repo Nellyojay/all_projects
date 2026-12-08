@@ -1,4 +1,7 @@
-export const formattedDate = (dateString: string): string => {
+export const formattedDate = (dateString: string | null | undefined): string => {
+  if (!dateString) {
+    return 'No date';
+  }
   const date = new Date(dateString);
   return date.toLocaleDateString('en-GB', {
     day: '2-digit',
@@ -7,7 +10,10 @@ export const formattedDate = (dateString: string): string => {
   });
 };
 
-export const formattedDateTime = (dateString: string): string => {
+export const formattedDateTime = (dateString: string | null | undefined): string => {
+  if (!dateString) {
+    return 'No date and time';
+  }
   const date = new Date(dateString);
   return date.toLocaleString('en-GB', {
     hour: '2-digit',

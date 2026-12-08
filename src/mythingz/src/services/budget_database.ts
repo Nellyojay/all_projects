@@ -253,6 +253,7 @@ export async function createNormalBudget(draft: NormalBudgetDraft) {
   return budget.id;
 }
 
+// This function calculates the actual totals for each budget item by considering allocations and refunds.
 async function actualTotals() {
   const [transactions, allocations, refunds] = await Promise.all([
     transactionsApi.list(),
@@ -288,16 +289,24 @@ export async function getSharedBudgets(
   if (dateRange.startDate && dateRange.endDate && dateRange.startDate > dateRange.endDate) {
     throw new Error('The analysis start date must be on or before its end date.');
   }
-  const [budgets, items, actualTotalsByItem] = await Promise.all([
+  const [budgets, items] = await Promise.all([
     budgetsApi.budgets.list(),
     budgetsApi.budgetItems.list(),
-    actualTotals(),
   ]);
-  const actualByBudget = new Map<number, number>();
+
+  const itemTotalBudget = new Map<number, number>();
+  const itemTotalExpense = new Map<number, number>();
+
   for (const item of items) {
-    actualByBudget.set(item.budget_id,
-      (actualByBudget.get(item.budget_id) ?? 0) + (actualTotalsByItem.get(item.id) ?? 0));
+    itemTotalBudget.set(item.budget_id,
+      (itemTotalBudget.get(item.budget_id) ?? 0) + (item.allocated_budget_amount * item.quantity));
   }
+
+  for (const item of items) {
+    itemTotalExpense.set(item.budget_id,
+      (itemTotalExpense.get(item.budget_id) ?? 0) + item.allocated_expense_amount);
+  }
+
   return budgets
     .filter((budget) => (!type || budget.type === type)
       && (!dateRange.startDate || (budget.end_date !== null && budget.end_date >= dateRange.startDate))
@@ -310,30 +319,29 @@ export async function getSharedBudgets(
     })
     .map((budget): SharedBudget => ({
       ...budget,
-      actual_amount: actualByBudget.get(budget.id) ?? 0,
-      remaining_amount: budget.total_allocated - (actualByBudget.get(budget.id) ?? 0),
+      total_allocated: itemTotalBudget.get(budget.id) ?? 0,
+      actual_amount: itemTotalExpense.get(budget.id) ?? 0,
+      remaining_amount: (itemTotalBudget.get(budget.id) ?? 0) - (itemTotalExpense.get(budget.id) ?? 0),
     }));
 }
 
 export async function getSharedBudgetItems(budgetId: number) {
-  const [items, actualTotalsByItem, refunds] = await Promise.all([
+  const [items, refunds] = await Promise.all([
     budgetsApi.budgetItems.list(),
-    actualTotals(),
     budgetsApi.itemRefundAllocations.list(),
   ]);
   return items
     .filter((item) => item.budget_id === budgetId)
     .sort((left, right) => left.position - right.position || left.id - right.id)
     .map((item): SharedBudgetItem => {
-      const actual = actualTotalsByItem.get(item.id) ?? 0;
       const refunded = refunds
         .filter((refund) => refund.budget_item_id === item.id)
         .reduce((sum, refund) => sum + refund.amount, 0);
       return {
         ...item,
-        actual_amount: actual,
+        actual_amount: item.allocated_expense_amount,
         refunded_amount: refunded,
-        remaining_amount: item.allocated_budget_amount - actual,
+        remaining_amount: item.allocated_budget_amount * item.quantity - item.allocated_expense_amount + refunded,
         notes: item.notes ?? '',
       };
     });
@@ -807,7 +815,7 @@ export async function getUnallocatedExpenses(
       && (!dateRange.startDate || transaction.date >= dateRange.startDate)
       && (!dateRange.endDate || transaction.date <= dateRange.endDate)
       && transaction.amount - (allocated.get(transaction.id) ?? 0) > 0)
-    .sort((left, right) => right.date.localeCompare(left.date) || right.id - left.id)
+    .sort((left, right) => right.id - left.id)
     .map((transaction): Transaction & { unallocated_amount: number } => ({
       ...transaction,
       unallocated_amount: transaction.amount - (allocated.get(transaction.id) ?? 0),

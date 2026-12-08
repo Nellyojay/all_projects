@@ -19,6 +19,7 @@ import { UnallocatedExpenses } from './recurringBudgets/UnallocatedExpenses';
 import { useModalBack } from '../../shared/ModalBackContext';
 import './recurringBudgets/RecurringBudgetStyles.css';
 import './SharedBudgetManager.css';
+import { formattedDate } from '../../../../../utils/formatDate';
 
 type SharedBudgetManagerProps = {
   query: string;
@@ -360,7 +361,7 @@ export function SharedBudgetManager({
               <span className="normal-budget-card-heading">
                 <strong className="recurring-budget-subheading">{budget.name}</strong>
                 <span className="recurring-budget-muted">
-                  {budget.start_date ?? 'No start date'} – {budget.end_date ?? 'No end date'}
+                  {formattedDate(budget.start_date) ?? 'No start date'} – {formattedDate(budget.end_date) ?? 'No end date'}
                 </span>
               </span>
               <span className="normal-budget-card-status">
@@ -371,7 +372,7 @@ export function SharedBudgetManager({
               </span>
               <span className="budget-template-periods-label">Budget summary</span>
               <span className="recurring-budget-template-items">
-                <span className="recurring-budget-item-summary">Allocated: {money(budget.total_allocated)}</span>
+                <span className="recurring-budget-item-summary">Budgeted: {money(budget.total_allocated)}</span>
                 <span className="recurring-budget-item-summary">Spent: {money(budget.actual_amount)}</span>
                 <span className="recurring-budget-item-summary">Remaining: {money(budget.remaining_amount)}</span>
               </span>
@@ -400,7 +401,7 @@ export function SharedBudgetManager({
               <span className='el-center'>
                 <span className="record-details-infoLabel">PERIOD:</span>
                 <span className="record-details-infoValue">
-                  {selectedBudget.start_date ?? 'No start date'} – {selectedBudget.end_date ?? 'No end date'}
+                  {formattedDate(selectedBudget.start_date) ?? 'No start date'} – {formattedDate(selectedBudget.end_date) ?? 'No end date'}
                 </span>
               </span>
             ) : null}
@@ -409,9 +410,9 @@ export function SharedBudgetManager({
               <span className="el-active text-sm">{statusLabel(selectedBudget.status)}</span>
             </span>
             <div className="normal-budget-summary">
-              <span>Allocated <strong>{money(selectedBudget.total_allocated)}</strong></span>
-              <span>Actual expenses <strong>{money(selectedBudget.actual_amount)}</strong></span>
-              <span>Remaining <strong>{money(selectedBudget.remaining_amount)}</strong></span>
+              <span>Budgeted: <strong>{money(selectedBudget.total_allocated)}</strong></span>
+              <span>Spent: <strong>{money(selectedBudget.actual_amount)}</strong></span>
+              <span>Remaining: <strong>{money(selectedBudget.remaining_amount)}</strong></span>
             </div>
             {budgetDeleteEligibility?.budgetId === selectedBudget.id && !budgetDeleteEligibility.allowed ? (
               <p className="el-muted-small">
@@ -431,17 +432,19 @@ export function SharedBudgetManager({
                 <span className="normal-budget-item-copy">
                   <strong>{item.name}</strong>
                   <span className="normal-budget-muted">
-                    {item.quantity} × {money(item.allocated_expense_amount)} each · {money(item.allocated_budget_amount)} allocated ·
-                    {' '}{money(item.actual_amount)} in expenses · {money(item.remaining_amount)} remaining
+                    <span>Budgeted: {money(item.allocated_budget_amount * item.quantity)}</span>
+                    <span>Spent: {money(item.actual_amount)}</span>
+                    <span>Remaining: {money(item.remaining_amount)}</span>
                   </span>
                 </span>
                 {selectedBudget.status !== 'closed' ? (
-                  <div className="normal-budget-allocation-control">
+                  <div className="opacity-40 normal-budget-allocation-control">
                     <input
                       aria-label={`Unit allocation for ${item.name}`}
                       type="number"
                       min="0"
                       step="1"
+                      disabled
                       value={allocationDrafts[item.id] ?? String(item.allocated_expense_amount)}
                       onChange={(event) => {
                         const value = event.currentTarget.value;
