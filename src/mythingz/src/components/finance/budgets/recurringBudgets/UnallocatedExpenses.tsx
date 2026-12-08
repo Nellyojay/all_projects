@@ -1,6 +1,7 @@
 import type { Transaction } from '../../../../services/database';
 import { money } from './RecurringBudgetUtils';
 import './RecurringBudgetStyles.css';
+import { TransactionComponent } from '../../../ui/transaction';
 
 type UnallocatedExpense = Transaction & { unallocated_amount: number };
 
@@ -20,6 +21,10 @@ export function UnallocatedExpenses({
   if (dashboard) {
     const visibleExpenses = showAll ? expenses : expenses.slice(0, 3);
     const unallocatedTotal = expenses.reduce((total, expense) => total + expense.unallocated_amount, 0);
+    const visibleExpenseTransactions = visibleExpenses.map((expense) => ({
+      ...expense,
+      amount: expense.unallocated_amount,
+    }));
 
     return (
       <section className="budget-dashboard-section" aria-label="Unallocated expenses">
@@ -36,26 +41,13 @@ export function UnallocatedExpenses({
         <p className="budget-dashboard-unallocated-subtitle">
           Expenses not yet assigned to a budget.
         </p>
-        {visibleExpenses.length ? visibleExpenses.map((expense) => (
-          <button
-            key={expense.id}
-            type="button"
-            className="budget-dashboard-expense"
-            onClick={() => onOpenExpense(expense.id)}
-          >
-            <span className="budget-dashboard-expense-copy">
-              <span className="budget-dashboard-expense-name">
-                {expense.title || expense.category || 'Unnamed expense'}
-              </span>
-              <span className="budget-dashboard-expense-meta">
-                {expense.date} · {expense.kind}
-              </span>
-            </span>
-            <span className="budget-dashboard-expense-amount">
-              {money(expense.unallocated_amount)} ›
-            </span>
-          </button>
-        )) : (
+        {visibleExpenseTransactions.length ? (
+          <TransactionComponent
+            filteredTransactions={visibleExpenseTransactions}
+            setSelectedTransaction={(transaction) => onOpenExpense(transaction.id)}
+            emptyMessage="No unallocated expenses."
+          />
+        ) : (
           <div className="budget-dashboard-empty">
             <strong>No unallocated expenses.</strong>
             <p>Every eligible expense is fully allocated, or no expenses have been recorded.</p>
@@ -83,7 +75,7 @@ export function UnallocatedExpenses({
           onClick={() => onOpenExpense(expense.id)}
           className="recurring-budget-expense-button"
         >
-          <span>{expense.title} · {expense.date} · {expense.category}</span>
+          <span>{expense.title} · {expense.created_at} · {expense.category}</span>
           <strong>{money(expense.unallocated_amount)} unallocated</strong>
         </button>
       )) : (
