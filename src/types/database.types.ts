@@ -233,7 +233,7 @@ export type Database = {
         budget_id: number;
         action: 'closed' | 'reopened';
         note: string;
-      }, 'user_id' | 'budget_id' | 'action' | 'created_at'>;
+      }, 'user_id' | 'budget_id' | 'action'>;
       budget_migration_runs: Table<{
         user_id: string;
         version: number;

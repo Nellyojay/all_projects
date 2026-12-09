@@ -399,12 +399,11 @@ export async function setSharedBudgetClosed(budgetId: number, closed: boolean, n
     : budget.start_date && budget.start_date > today()
       ? 'upcoming'
       : budget.end_date && budget.end_date < today() ? 'awaiting_review' : 'active';
-  await budgetsApi.budgets.update(budgetId, { status, closed_at: closed ? timestamp : null, updated_at: timestamp });
+  await budgetsApi.budgets.update(budgetId, { status, updated_at: timestamp });
   await budgetsApi.closures.create({
     budget_id: budgetId,
     action: closed ? 'closed' : 'reopened',
     note: note.trim(),
-    created_at: timestamp,
   });
 }
 
