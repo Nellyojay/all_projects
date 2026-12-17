@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { RecordComposer } from '../../components/records/RecordComposer';
 import { ScreenHeader, SectionTitle } from '../../components/shared/ScreenHeader';
 import '../../components/shared/theme.css';
@@ -23,7 +23,6 @@ import {
   type InboxItem,
   type ActivityRecord,
   type RecordDraft,
-  type ListRecord,
   type NoteRecord,
   type RecordKind,
   type ReminderRecord,
@@ -32,18 +31,15 @@ import {
   type RelatedRecord,
 } from '../../services/database';
 import { NoteCard } from '../../components/notes/note';
-import { useRecordDetailsModal } from '../../components/records/RecordDetailsModalContext';
-import { loadLists, OrganizerLists } from '../../components/lists/list';
 import { notesApi, tasksApi } from '../../../../api/records.api';
 import './organize.css';
 
-export type Section = 'Notes' | 'Tasks' | 'Lists' | 'Inbox' | 'Reminders' | 'Activity';
+export type Section = 'Notes' | 'Tasks' | 'Inbox' | 'Reminders' | 'Activity';
 const sectionKinds: Partial<Record<Section, RecordKind>> = {
   Notes: 'note',
   Tasks: 'task',
-  Lists: 'list',
 };
-const organizeSections: Section[] = ['Notes', 'Tasks', 'Lists', 'Inbox', 'Reminders', 'Activity'];
+const organizeSections: Section[] = ['Notes', 'Tasks', 'Inbox', 'Reminders', 'Activity'];
 
 function isSection(value: unknown): value is Section {
   return typeof value === 'string' && organizeSections.includes(value as Section);
@@ -51,7 +47,7 @@ function isSection(value: unknown): value is Section {
 
 function inboxTarget(result: UniversalSearchResult) {
   if (result.kind === 'note' || result.kind === 'task' || result.kind === 'event'
-    || result.kind === 'budget' || result.kind === 'transaction' || result.kind === 'list'
+    || result.kind === 'transaction'
     || result.kind === 'reminder') {
     return { type: result.kind, id: result.id } as const;
   }
@@ -61,11 +57,6 @@ function inboxTarget(result: UniversalSearchResult) {
 export default function OrganizeScreen() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { openRecordDetails } = useRecordDetailsModal();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const createBudgetList = searchParams.get('createBudgetList');
-  const openBudgetListId = searchParams.get('openBudgetListId');
-  const pendingBudgetListId = useRef<string | null>(null);
   const [section, setSection] = useState<Section>(() => {
     const state = location.state;
     return state && typeof state === 'object' && 'section' in state && isSection(state.section)
@@ -86,7 +77,6 @@ export default function OrganizeScreen() {
   const [showReminderForm, setShowReminderForm] = useState(false);
   const [notes, setNotes] = useState<NoteRecord[]>([]);
   const [tasks, setTasks] = useState<TaskRecord[]>([]);
-  const [lists, setLists] = useState<ListRecord[]>([]);
   const [inboxItems, setInboxItems] = useState<InboxItem[]>([]);
   const [inboxRelatedRecords, setInboxRelatedRecords] = useState<Record<number, RelatedRecord[]>>({});
   const [reminders, setReminders] = useState<ReminderRecord[]>([]);
@@ -94,19 +84,17 @@ export default function OrganizeScreen() {
   const [editingDraft, setEditingDraft] = useState<RecordDraft | null>(null);
 
   const refresh = useCallback(async () => {
-    const [noteRows, taskRows, listRows, inboxRows, reminderRows, activityRows] = await Promise.all([
+    const [noteRows, taskRows, inboxRows, reminderRows, activityRows] = await Promise.all([
       notesApi.list().then((rows) => rows.sort((a, b) => b.updated_at.localeCompare(a.updated_at))),
       tasksApi.list().then((rows) => rows
         .map((task) => ({ ...task, completed: Number(task.completed) }))
         .sort((a, b) => a.completed - b.completed || a.date.localeCompare(b.date) || a.id - b.id)),
-      loadLists(),
       getInboxItems(),
       getReminders(),
       getRecentActivity(100),
     ]);
     setNotes(noteRows);
     setTasks(taskRows);
-    setLists(listRows);
     setInboxItems(inboxRows);
     const linkedRecords = await Promise.all(inboxRows.map(async (item) => [
       item.id,
@@ -156,51 +144,6 @@ export default function OrganizeScreen() {
     };
   }, [inboxSearch, section]);
 
-  useEffect(() => {
-    if (!createBudgetList) return;
-    const frame = requestAnimationFrame(() => {
-      setSection('Lists');
-      setEditingDraft({
-        title: '',
-        category: 'Personal',
-        budgetEnabled: true,
-        listItems: [],
-      });
-      setComposer('list');
-      setSearchParams((current) => {
-        current.delete('createBudgetList');
-        return current;
-      }, { replace: true });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [createBudgetList, setSearchParams]);
-
-  useEffect(() => {
-    if (openBudgetListId) {
-      const listId = Number(openBudgetListId);
-      if (!Number.isSafeInteger(listId) || listId < 1) {
-        setSearchParams((current) => {
-          current.delete('openBudgetListId');
-          return current;
-        }, { replace: true });
-        window.alert('Could not open list\n\nThis budget list could not be found.');
-        return;
-      }
-
-      pendingBudgetListId.current = String(listId);
-      setSearchParams((current) => {
-        current.delete('openBudgetListId');
-        return current;
-      }, { replace: true });
-      return;
-    }
-
-    const listId = pendingBudgetListId.current;
-    if (!listId) return;
-    pendingBudgetListId.current = null;
-    openRecordDetails('list', Number(listId));
-  }, [openBudgetListId, openRecordDetails, setSearchParams]);
-
   const filteredNotes = useMemo(() => notes.filter((note) =>
     `${note.title} ${note.category} ${note.notes}`.toLowerCase().includes(query.toLowerCase()),
   ), [notes, query]);
@@ -247,7 +190,7 @@ export default function OrganizeScreen() {
   };
   const organizeCapture = async (
     item: InboxItem,
-    destination: 'note' | 'task' | 'event' | 'list' | 'reminder',
+    destination: 'note' | 'task' | 'event' | 'reminder',
     dueAt?: string,
   ) => {
     try {
@@ -275,10 +218,9 @@ export default function OrganizeScreen() {
           focusRecord: { kind: 'transaction', id: item.destination_id },
         },
       });
-    } else if (item.destination_type !== 'inbox') {
-      const recordType = item.destination_type === 'budget' ? 'list' : item.destination_type;
-      if (recordType === 'list') openRecordDetails('list', item.destination_id);
-      else navigate(`/records/${recordType}/${item.destination_id}`, {
+    } else if (item.destination_type !== 'inbox'
+      && item.destination_type !== 'budget' && item.destination_type !== 'list') {
+      navigate(`/records/${item.destination_type}/${item.destination_id}`, {
         state: { from: location.pathname },
       });
     }
@@ -295,10 +237,8 @@ export default function OrganizeScreen() {
           focusRecord: { kind: 'transaction', id: record.id },
         },
       });
-    } else if (record.type !== 'inbox') {
-      const recordType = record.type === 'budget' ? 'list' : record.type;
-      if (recordType === 'list') openRecordDetails('list', record.id);
-      else navigate(`/records/${recordType}/${record.id}`, {
+    } else if (record.type !== 'inbox' && record.type !== 'budget' && record.type !== 'list') {
+      navigate(`/records/${record.type}/${record.id}`, {
         state: { from: location.pathname },
       });
     }
@@ -371,8 +311,6 @@ export default function OrganizeScreen() {
       navigate(`/records/${activity.module.slice(0, -1)}/${activity.record_id}`, {
         state: { from: location.pathname },
       });
-    } else if (activity.module === 'lists') {
-      openRecordDetails('list', activity.record_id);
     } else if (activity.module === 'reminders') {
       navigate('/organize', { state: { section: 'Reminders', focusReminderId: activity.record_id } });
     } else if (activity.module === 'inbox') {
@@ -396,7 +334,6 @@ export default function OrganizeScreen() {
           {[
             { icon: '✎', title: 'Notes', count: `${notes.length} notes`, section: 'Notes' },
             { icon: '✓', title: 'Tasks', count: `${tasks.filter((task) => !task.completed).length} pending`, section: 'Tasks' },
-            { icon: '☷', title: 'Lists', count: `${lists.length} lists`, section: 'Lists' },
             { icon: '↳', title: 'Inbox', count: `${inboxItems.length} captured`, section: 'Inbox' },
             { icon: '◷', title: 'Reminders', count: `${reminders.filter((reminder) => reminder.status === 'pending').length} pending`, section: 'Reminders' },
             { icon: '◷', title: 'Activity', count: `${activities.length} recent`, section: 'Activity' },
@@ -457,8 +394,7 @@ export default function OrganizeScreen() {
             </button>
           ) : null}
         </div>
-        {(section === 'Notes' || section === 'Tasks' || section === 'Lists'
-          || section === 'Inbox' || section === 'Reminders') && (
+        {(section === 'Notes' || section === 'Tasks' || section === 'Inbox' || section === 'Reminders') && (
             <input
               value={query}
               onChange={(event) => setQuery(event.currentTarget.value)}
@@ -498,9 +434,6 @@ export default function OrganizeScreen() {
             </div>
           )) : <EmptyPanel title="Nothing on your list" detail="Add a task to give your next step a place." />
         ) : null}
-        {section === 'Lists' ? (
-          <OrganizerLists lists={lists} query={query} onChanged={refresh} />
-        ) : null}
         {section === 'Inbox' ? (
           <>
             <div className="app-panel organize-formPanel" >
@@ -509,7 +442,7 @@ export default function OrganizeScreen() {
                 id="quick-capture-content"
                 value={capture}
                 onChange={(event) => setCapture(event.currentTarget.value)}
-                placeholder="Save an idea, task, note, event, or list item…"
+                placeholder="Save an idea, task, note, event, or reminder…"
                 rows={3}
                 className="organize-textarea"
               />
@@ -522,7 +455,7 @@ export default function OrganizeScreen() {
                   )}
                   className="organize-select"
                 >
-                  {['idea', 'note', 'task', 'event', 'reminder', 'list'].map((type) => (
+                  {['idea', 'note', 'task', 'event', 'reminder'].map((type) => (
                     <option key={type} value={type}>{type[0].toUpperCase() + type.slice(1)}</option>
                   ))}
                 </select>
@@ -543,7 +476,10 @@ export default function OrganizeScreen() {
               aria-label="Find an existing record to link to an inbox item"
               className="organize-search"
             />
-            {filteredInboxItems.length ? filteredInboxItems.map((item) => (
+            {filteredInboxItems.length ? filteredInboxItems.map((item) => {
+              const visibleRelatedRecords = (inboxRelatedRecords[item.id] ?? [])
+                .filter((record) => record.type !== 'budget' && record.type !== 'list');
+              return (
               <article key={item.id} className="app-panel organize-inboxCard" >
                 <div className="organize-inboxMeta">
                   <span>
@@ -555,7 +491,7 @@ export default function OrganizeScreen() {
                 </div>
                 <p className="organize-captureContent">{item.content}</p>
                 <div className="organize-actionRow">
-                  {(['note', 'task', 'event', 'list'] as const).map((destination) => (
+                  {(['note', 'task', 'event'] as const).map((destination) => (
                     <button
                       type="button"
                       key={destination}
@@ -590,10 +526,10 @@ export default function OrganizeScreen() {
                     Delete
                   </button>
                 </div>
-                {inboxRelatedRecords[item.id]?.length ? (
+                {visibleRelatedRecords.length ? (
                   <div className="organize-linkCandidates">
                     <span className="organize-formLabel">CREATED OR LINKED RECORDS</span>
-                    {inboxRelatedRecords[item.id].map((record) => (
+                    {visibleRelatedRecords.map((record) => (
                       <button
                         type="button"
                         key={`${record.type}-${record.id}`}
@@ -604,7 +540,8 @@ export default function OrganizeScreen() {
                       </button>
                     ))}
                   </div>
-                ) : item.destination_id !== null ? (
+                ) : item.destination_id !== null
+                  && item.destination_type !== 'budget' && item.destination_type !== 'list' ? (
                   <div className="organize-linkCandidates">
                     <span className="organize-formLabel">CREATED RECORD</span>
                     <button
@@ -662,7 +599,8 @@ export default function OrganizeScreen() {
                     </div>
                   )}
               </article>
-            )) : (
+              );
+            }) : (
               <EmptyPanel title="Inbox is clear" detail="Quick captures will appear here until you organize them." />
             )}
           </>
@@ -759,7 +697,8 @@ export default function OrganizeScreen() {
         {section === 'Activity' ? (
           activities.length ? activities.map((activity) => (
             <article key={activity.id} className="app-panel organize-activityCard" >
-              {activity.action !== 'deleted' && activity.module !== 'links' && activity.record_id !== null ? (
+              {activity.action !== 'deleted' && activity.module !== 'links'
+                && activity.module !== 'lists' && activity.record_id !== null ? (
                 <button
                   type="button"
                   onClick={() => openActivity(activity)}
