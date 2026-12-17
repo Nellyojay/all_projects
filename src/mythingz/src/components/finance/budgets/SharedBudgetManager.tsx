@@ -277,23 +277,26 @@ export function SharedBudgetManager({
           title="Create normal budget"
           onClose={() => { onCreateHandled(); resetDraft(); }}
         >
-          <form onSubmit={(event) => void save(event)} className="normal-budget-card-panel">
-            {error ? <div role="alert" className="normal-budget-card-panel normal-budget-form-error">{error}</div> : null}
-            <BudgetGeneralFields
-              name={name}
-              description={description}
-              onNameChange={setName}
-              onDescriptionChange={setDescription}
-            />
-            <div className="normal-budget-form-grid normal-budget-form-grid--spaced">
-              <label className="normal-budget-field">
-                Start date
-                <input required type="date" value={startDate} onChange={(event) => setStartDate(event.currentTarget.value)} className="normal-budget-input" />
-              </label>
-              <label className="normal-budget-field">
-                End date
-                <input required type="date" value={endDate} onChange={(event) => setEndDate(event.currentTarget.value)} className="normal-budget-input" />
-              </label>
+          <form onSubmit={(event) => void save(event)} className="">
+            <div className="normal-budget-card-panel">
+
+              {error ? <div role="alert" className="normal-budget-card-panel normal-budget-form-error">{error}</div> : null}
+              <BudgetGeneralFields
+                name={name}
+                description={description}
+                onNameChange={setName}
+                onDescriptionChange={setDescription}
+              />
+              <div className="normal-budget-form-grid normal-budget-form-grid--spaced">
+                <label className="normal-budget-field">
+                  Start date
+                  <input required type="date" value={startDate} onChange={(event) => setStartDate(event.currentTarget.value)} className="normal-budget-input" />
+                </label>
+                <label className="normal-budget-field">
+                  End date
+                  <input required type="date" value={endDate} onChange={(event) => setEndDate(event.currentTarget.value)} className="normal-budget-input" />
+                </label>
+              </div>
             </div>
             <ItemizedItemsEditor
               items={draftItems.map((item) => ({
