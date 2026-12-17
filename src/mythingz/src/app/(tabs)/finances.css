@@ -54,6 +54,9 @@
 }
 
 .finance-segmented {
+  position: sticky;
+  top: 4px;
+  z-index: 10;
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -62,8 +65,9 @@
   padding: 4px;
   border-radius: 10px;
   border: 1px solid #323232;
-  background: #202020d2;
+  background: #202020;
 }
+
 
 .finance-segment {
   display: flex;
@@ -212,4 +216,11 @@
   margin-bottom: 7px;
   color: #e5e5e5;
   font-size: 17px;
+}
+
+@media (max-width: 800px) {
+  .finance-segmented {
+    top: 68px;
+  }
+
 }

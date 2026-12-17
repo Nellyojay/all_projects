@@ -258,27 +258,25 @@ export default function FinancesScreen() {
             emptyMessage="Transfers between your accounts move money without changing your total balance."
           />
         ) : null}
-        {section === 'budgets' ? (
-          <>
-            <button
-              type="button"
-              onClick={() => navigate('/finances/recurring-budgets')}
-              className="finance-recurring-budget-link"
-            >
-              <span className="finance-recurring-budget-title">Recurring budgets</span>
-              <span className="finance-secondary">
-                Manage reusable plans, periods, and expense allocations →
-              </span>
-            </button>
-            <SectionTitle title="NORMAL BUDGETS" />
-            <SharedBudgetManager
-              query={query}
-              createRequested={createBudgetRequested}
-              onCreateHandled={() => setCreateBudgetRequested(false)}
-              onOpenExpense={(transactionId) => void openBudgetExpense(transactionId)}
-            />
-          </>
-        ) : null}
+        <div hidden={section !== 'budgets'}>
+          <button
+            type="button"
+            onClick={() => navigate('/finances/recurring-budgets')}
+            className="finance-recurring-budget-link"
+          >
+            <span className="finance-recurring-budget-title">Recurring budgets</span>
+            <span className="finance-secondary">
+              Manage reusable plans, periods, and expense allocations →
+            </span>
+          </button>
+          <SectionTitle title="NORMAL BUDGETS" />
+          <SharedBudgetManager
+            query={query}
+            createRequested={createBudgetRequested}
+            onCreateHandled={() => setCreateBudgetRequested(false)}
+            onOpenExpense={(transactionId) => void openBudgetExpense(transactionId)}
+          />
+        </div>
         {section === 'loans' ? (
           <>
             {filteredLoans.length ? filteredLoans.map((loan) => {
