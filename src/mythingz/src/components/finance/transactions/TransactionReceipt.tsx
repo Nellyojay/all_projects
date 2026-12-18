@@ -527,7 +527,7 @@ export function TransactionReceipt({ transaction, onClose, onChanged }: Transact
                       disabled={!allocationsLoaded}
                       className="transaction-receipt-refundOpen"
                     >
-                      {savedAllocations.length ? 'Edit budget allocation' : 'Allocate to a budget'}
+                      Allocate amount to a budget
                     </button>
                   )}
                 </>

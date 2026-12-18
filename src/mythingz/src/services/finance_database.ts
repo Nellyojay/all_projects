@@ -193,7 +193,6 @@ export async function saveExpense(draft: ExpenseDraft) {
         transaction_id: transaction.id,
         budget_id: budgetItem.budget_id,
         budget_item_id: budgetItem.id,
-        period_item_id: budgetItem.period_item_id,
         amount: allocation.amount,
         created_at: currentTimestamp(),
       });
