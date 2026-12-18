@@ -1,5 +1,6 @@
 .record-details-page {
   position: fixed;
+  padding-bottom: 32px;
   inset: 0;
   z-index: 1000;
   display: flex;
@@ -52,7 +53,7 @@
   white-space: nowrap;
 }
 
-.record-details-header > button:first-child {
+.record-details-header>button:first-child {
   flex: 0 0 auto;
   min-width: 48px;
 }

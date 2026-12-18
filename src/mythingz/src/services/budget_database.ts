@@ -68,11 +68,11 @@ export function budgetCoversDate(
   type: string,
   startDate: string | null,
   endDate: string | null,
-  date: string,
+  txDate: string,
 ) {
-  if (type === 'normal') return (!startDate || date >= startDate) && (!endDate || date <= endDate);
+  if (type === 'normal') return (!startDate || txDate >= startDate) && (!endDate || txDate <= endDate);
   if (type !== 'recurring' || !startDate || !endDate) return false;
-  return date >= startDate && date <= endDate;
+  return txDate >= startDate && txDate <= endDate;
 }
 
 function validateNormalBudget(draft: NormalBudgetDraft) {
@@ -289,9 +289,10 @@ export async function getSharedBudgets(
   if (dateRange.startDate && dateRange.endDate && dateRange.startDate > dateRange.endDate) {
     throw new Error('The analysis start date must be on or before its end date.');
   }
-  const [budgets, items] = await Promise.all([
+  const [budgets, items, trxAllocations] = await Promise.all([
     budgetsApi.budgets.list(),
     budgetsApi.budgetItems.list(),
+    budgetsApi.transactionAllocations.list(),
   ]);
 
   const itemTotalBudget = new Map<number, number>();
@@ -303,8 +304,9 @@ export async function getSharedBudgets(
   }
 
   for (const item of items) {
+    const itemAllocations = trxAllocations.filter((allocation) => allocation.budget_item_id === item.id);
     itemTotalExpense.set(item.budget_id,
-      (itemTotalExpense.get(item.budget_id) ?? 0) + item.allocated_expense_amount);
+      (itemTotalExpense.get(item.budget_id) ?? 0) + itemAllocations.reduce((sum, allocation) => sum + allocation.amount, 0));
   }
 
   return budgets
@@ -326,10 +328,20 @@ export async function getSharedBudgets(
 }
 
 export async function getSharedBudgetItems(budgetId: number) {
-  const [items, refunds] = await Promise.all([
+  const [items, refunds, trx_allocations] = await Promise.all([
     budgetsApi.budgetItems.list(),
     budgetsApi.itemRefundAllocations.list(),
+    budgetsApi.transactionAllocations.list(),
   ]);
+
+  const totalAllocatedByItem = new Map<number, number>();
+
+  for (const allocation of trx_allocations) {
+    if (allocation.budget_item_id === null) continue;
+    totalAllocatedByItem.set(allocation.budget_item_id,
+      (totalAllocatedByItem.get(allocation.budget_item_id) ?? 0) + allocation.amount);
+  }
+
   return items
     .filter((item) => item.budget_id === budgetId)
     .sort((left, right) => left.position - right.position || left.id - right.id)
@@ -339,12 +351,34 @@ export async function getSharedBudgetItems(budgetId: number) {
         .reduce((sum, refund) => sum + refund.amount, 0);
       return {
         ...item,
-        actual_amount: item.allocated_expense_amount,
+        actual_amount: totalAllocatedByItem.get(item.id) ?? 0,
         refunded_amount: refunded,
-        remaining_amount: item.allocated_budget_amount * item.quantity - item.allocated_expense_amount + refunded,
+        remaining_amount: item.allocated_budget_amount * item.quantity - (totalAllocatedByItem.get(item.id) ?? 0) + refunded,
         notes: item.notes ?? '',
       };
     });
+}
+
+export async function getSharedBudgetTransactionAllocations(budgetId: number) {
+  const [allocations, transactions] = await Promise.all([
+    budgetsApi.transactionAllocations.list(),
+    transactionsApi.list(),
+  ]);
+  const transactionsById = new Map(transactions.map((transaction) => [transaction.id, transaction]));
+  return allocations.flatMap((allocation) => {
+    if (allocation.budget_id !== budgetId || allocation.budget_item_id === null) return [];
+    const transaction = transactionsById.get(allocation.transaction_id);
+    if (!transaction || transaction.kind !== 'expense' || transaction.loan_id !== null
+      || transaction.transfer_id !== null || transaction.refund_of_transaction_id !== null) return [];
+    return [{
+      budget_item_id: allocation.budget_item_id,
+      transaction_id: transaction.id,
+      title: transaction.title,
+      date: transaction.created_at,
+      amount: allocation.amount,
+    }];
+  }).sort((left, right) => right.date.localeCompare(left.date)
+    || right.transaction_id - left.transaction_id);
 }
 
 export async function adjustSharedBudgetItem(
@@ -1099,14 +1133,6 @@ export async function saveTransactionBudgetAllocations(
     && budgets.find((budget) => budget.id === allocation.budget_id)?.status === 'closed')) {
     throw new Error('Reopen the closed budget period before changing allocations so its history is corrected intentionally.');
   }
-  for (const allocation of allocations) {
-    const item = items.find((row) => row.id === allocation.budgetItemId);
-    const budget = item ? budgets.find((row) => row.id === item.budget_id) : undefined;
-    if (!item || !budget || !['active', 'awaiting_review'].includes(budget.status)
-      || !budgetCoversDate(budget.type, budget.start_date, budget.end_date, transaction.date)) {
-      throw new Error('Choose an open budget item covering the expense date.');
-    }
-  }
   if (refunds.some((refund) => refund.original_transaction_id === transactionId)) {
     throw new Error('Expense allocations cannot be changed after a refund has been recorded.');
   }
@@ -1121,7 +1147,6 @@ export async function saveTransactionBudgetAllocations(
       transaction_id: transactionId,
       budget_id: item.budget_id,
       budget_item_id: item.id,
-      period_item_id: mapping?.period_item_id ?? null,
       amount: allocation.amount,
       created_at: currentTimestamp(),
     });
@@ -1144,53 +1169,6 @@ export async function getBudgetAlerts() {
       const template = period ? templates.find((row) => row.id === period.template_id) : undefined;
       return { ...alert, template_name: template?.name ?? '', item_name: item?.name ?? '', start_date: period?.start_date ?? '' };
     });
-}
-
-export async function allocateTransactionToBudgets(
-  transactionId: number,
-  allocations: { budgetItemId: number; amount: number }[],
-  transactionAmount: number,
-) {
-  if (!allocations.length) return;
-  if (!Number.isSafeInteger(transactionAmount) || transactionAmount <= 0) throw new Error('Budget allocations require a whole-number transaction amount.');
-  if (allocations.some((allocation) => !Number.isSafeInteger(allocation.amount) || allocation.amount <= 0
-    || !Number.isSafeInteger(allocation.budgetItemId) || allocation.budgetItemId < 1)) {
-    throw new Error('Budget allocation amounts must be positive whole numbers.');
-  }
-  if (new Set(allocations.map((allocation) => allocation.budgetItemId)).size !== allocations.length) {
-    throw new Error('Allocate each expense to a budget item only once.');
-  }
-  if (allocations.reduce((sum, allocation) => sum + allocation.amount, 0) > transactionAmount) {
-    throw new Error('Budget item allocations cannot exceed the expense total.');
-  }
-  const [transactions, budgets, items, mappings] = await Promise.all([
-    transactionsApi.list(), budgetsApi.budgets.list(), budgetsApi.budgetItems.list(), budgetsApi.legacyBudgetItemMap.list(),
-  ]);
-  const transaction = transactions.find((row) => row.id === transactionId);
-  if (!transaction || transaction.kind !== 'expense' || transaction.loan_id !== null
-    || transaction.transfer_id !== null || transaction.refund_of_transaction_id !== null) {
-    throw new Error('Only regular expense transactions can be allocated to budgets.');
-  }
-  if (transaction.amount !== transactionAmount) throw new Error('The expense amount changed before allocation.');
-  for (const allocation of allocations) {
-    const item = items.find((row) => row.id === allocation.budgetItemId);
-    const budget = item ? budgets.find((row) => row.id === item.budget_id) : undefined;
-    if (!budget || !item || !['active', 'awaiting_review'].includes(budget.status)
-      || !budgetCoversDate(budget.type, budget.start_date, budget.end_date, transaction.date)) {
-      throw new Error('Choose an active budget item covering the expense date.');
-    }
-    const mapping = mappings.find((row) => row.budget_item_id === item.id);
-    await budgetsApi.transactionAllocations.create({
-      transaction_id: transactionId,
-      budget_id: budget.id,
-      budget_item_id: item.id,
-      period_item_id: mapping?.period_item_id ?? null,
-      amount: allocation.amount,
-      created_at: currentTimestamp(),
-    });
-    if (mapping) await updateBudgetThresholdAlerts(mapping.period_item_id);
-    await updateSharedBudgetThresholdAlerts(item.id);
-  }
 }
 
 export async function adjustBudgetPeriodItem(

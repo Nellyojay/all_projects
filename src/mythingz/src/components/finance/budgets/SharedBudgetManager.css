@@ -147,6 +147,26 @@
   font-size: 10px;
 }
 
+.normal-budget-item-transactions {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.normal-budget-item-transaction {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #a3a3a3;
+  font-size: 10px;
+  text-align: left;
+  cursor: pointer;
+}
+
 .normal-budget-item-row .normal-budget-input--allocation {
   width: 92px;
   padding: 8px;

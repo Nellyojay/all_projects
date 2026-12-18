@@ -12,6 +12,12 @@ import { loansApi } from '../../../../../api/finance.api';
 import '../../shared/theme.css';
 import './TransactionReceipt.css';
 import { formattedDate, formattedDateTime } from '../../../../../utils/formatDate';
+import {
+  getTxAllocatedTotal,
+  getTxAllocationRemainder,
+  toAllocationAmounts,
+  toBudgetAllocations,
+} from './TxAllocationFns';
 
 type ReceiptRecord = Transaction | Transfer;
 type ReceiptItem = { name: string; quantity: number; unitPrice: number };
@@ -83,8 +89,8 @@ export function TransactionReceipt({ transaction, onClose, onChanged }: Transact
   const allocationsLocked = savedAllocations.some((allocation) =>
     !['active', 'awaiting_review'].includes(allocation.period_status),
   );
-  const budgetAllocatedTotal = Object.values(allocationAmounts)
-    .reduce((sum, amount) => sum + (Number(amount) || 0), 0);
+  const budgetAllocations = toBudgetAllocations(budgetOptions, allocationAmounts);
+  const budgetAllocatedTotal = getTxAllocatedTotal(budgetAllocations);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -215,9 +221,7 @@ export function TransactionReceipt({ transaction, onClose, onChanged }: Transact
         if (!active) return;
         setBudgetOptions(options);
         setSavedAllocations(allocations);
-        setAllocationAmounts(Object.fromEntries(
-          allocations.map((allocation) => [allocation.budget_item_id, String(allocation.amount)]),
-        ));
+        setAllocationAmounts(toAllocationAmounts(allocations));
         setAllocationsLoaded(true);
         setAllocationError(null);
       })
@@ -235,12 +239,8 @@ export function TransactionReceipt({ transaction, onClose, onChanged }: Transact
 
   const submitBudgetAllocations = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const allocations = budgetOptions.flatMap((item) => {
-      const amount = Number(allocationAmounts[item.id] ?? 0);
-      return amount > 0 ? [{ budgetItemId: item.id, amount }] : [];
-    });
-    const allocatedAmount = allocations.reduce((sum, allocation) => sum + allocation.amount, 0);
-    if (allocatedAmount > transaction.amount) {
+    const allocations = toBudgetAllocations(budgetOptions, allocationAmounts);
+    if (getTxAllocationRemainder(transaction.amount, allocations) < 0) {
       setAllocationError('Allocations cannot exceed the full expense amount.');
       return;
     }
@@ -498,7 +498,7 @@ export function TransactionReceipt({ transaction, onClose, onChanged }: Transact
                       )}
                       <span className="transaction-receipt-refundHint">
                         Allocated {money(budgetAllocatedTotal)} of {money(transaction.amount)}.
-                        {' '}{money(Math.max(0, transaction.amount - budgetAllocatedTotal))} will remain unallocated.
+                        {' '}{money(Math.max(0, getTxAllocationRemainder(transaction.amount, budgetAllocations)))} will remain unallocated.
                       </span>
                       {allocationError ? (
                         <span role="alert" className="transaction-receipt-refundError">{allocationError}</span>

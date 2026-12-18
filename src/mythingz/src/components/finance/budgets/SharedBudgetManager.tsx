@@ -7,6 +7,7 @@ import {
   deleteBudget as deleteBudgetById,
   getSharedBudgetItems,
   getSharedBudgets,
+  getSharedBudgetTransactionAllocations,
   getUnallocatedExpenses,
   setSharedBudgetClosed,
 } from '../../../services/database';
@@ -17,6 +18,7 @@ import { BudgetCreationModal } from './BudgetCreationModal';
 import { BudgetGeneralFields } from './BudgetGeneralFields';
 import { UnallocatedExpenses } from './recurringBudgets/UnallocatedExpenses';
 import { useModalBack } from '../../shared/ModalBackContext';
+import { groupTxAllocationsByBudgetItem } from '../transactions/TxAllocationFns';
 import './recurringBudgets/RecurringBudgetStyles.css';
 import './SharedBudgetManager.css';
 import { formattedDate } from '../../../../../utils/formatDate';
@@ -29,6 +31,7 @@ type SharedBudgetManagerProps = {
 };
 type DraftItem = { draftId: number; name: string; allocatedAmount: number | null; quantity: number | null };
 type UnallocatedExpense = Transaction & { unallocated_amount: number };
+type BudgetTransactionAllocation = Awaited<ReturnType<typeof getSharedBudgetTransactionAllocations>>[number];
 
 let nextDraftItemId = 0;
 
@@ -79,6 +82,10 @@ export function SharedBudgetManager({
   const [saving, setSaving] = useState(false);
   const [selectedBudgetId, setSelectedBudgetId] = useState<number | null>(null);
   const [selectedBudgetItems, setSelectedBudgetItems] = useState<{ budgetId: number; items: SharedBudgetItem[] } | null>(null);
+  const [selectedBudgetAllocations, setSelectedBudgetAllocations] = useState<{
+    budgetId: number;
+    byItem: Record<number, BudgetTransactionAllocation[]>;
+  } | null>(null);
   const [budgetDeleteEligibility, setBudgetDeleteEligibility] = useState<{ budgetId: number; allowed: boolean } | null>(null);
   const [detailsError, setDetailsError] = useState<string | null>(null);
   const [allocationDrafts, setAllocationDrafts] = useState<Record<number, string>>({});
@@ -114,14 +121,22 @@ export function SharedBudgetManager({
   useEffect(() => {
     if (selectedBudgetId === null) return;
     let active = true;
-    void getSharedBudgetItems(selectedBudgetId).then((items) => {
-      if (!active) return;
-      setSelectedBudgetItems({ budgetId: selectedBudgetId, items });
-      setAllocationDrafts(Object.fromEntries(items.map((item) => [item.id, String(item.allocated_expense_amount)])));
+    void Promise.all([
+      getSharedBudgetItems(selectedBudgetId),
+      getSharedBudgetTransactionAllocations(selectedBudgetId),
+    ]).then(([items, allocations]) => {
+      if (active) {
+        setSelectedBudgetItems({ budgetId: selectedBudgetId, items });
+        setSelectedBudgetAllocations({
+          budgetId: selectedBudgetId,
+          byItem: groupTxAllocationsByBudgetItem(allocations),
+        });
+        setAllocationDrafts(Object.fromEntries(items.map((item) => [item.id, String(item.allocated_expense_amount)])));
+      }
     }).catch((reason: unknown) => {
       console.error('Unable to load shared budget items', reason);
       if (active) {
-        setDetailsError('Budget items could not be loaded. Close and reopen this budget to try again.');
+        setDetailsError('Budget items and transaction allocations could not be loaded. Close and reopen this budget to try again.');
         setSelectedBudgetItems({ budgetId: selectedBudgetId, items: [] });
       }
     });
@@ -147,6 +162,9 @@ export function SharedBudgetManager({
   const selectedItems = selectedBudgetItems?.budgetId === selectedBudgetId
     ? selectedBudgetItems.items
     : [];
+  const allocationsByItem = selectedBudgetAllocations?.budgetId === selectedBudgetId
+    ? selectedBudgetAllocations.byItem
+    : {};
   const loadingSelectedItems = selectedBudgetId !== null
     && selectedBudgetItems?.budgetId !== selectedBudgetId;
   const resetDraft = () => {
@@ -439,6 +457,21 @@ export function SharedBudgetManager({
                     <span>Spent: {money(item.actual_amount)}</span>
                     <span>Remaining: {money(item.remaining_amount)}</span>
                   </span>
+                  {allocationsByItem[item.id]?.length ? (
+                    <span className="normal-budget-item-transactions">
+                      {allocationsByItem[item.id].map((allocation) => (
+                        <button
+                          key={allocation.transaction_id}
+                          type="button"
+                          className="normal-budget-item-transaction"
+                          onClick={() => onOpenExpense(allocation.transaction_id)}
+                        >
+                          <span>{allocation.title} · {formattedDate(allocation.date) ?? allocation.date}</span>
+                          <strong>{money(allocation.amount)}</strong>
+                        </button>
+                      ))}
+                    </span>
+                  ) : null}
                 </span>
                 {selectedBudget.status !== 'closed' ? (
                   <div className="opacity-40 normal-budget-allocation-control">

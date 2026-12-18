@@ -17,6 +17,7 @@ import {
   parseItemizedItems,
   type ItemizedItem,
 } from '../../lists/itemizedItemsModel';
+import { getTxAllocatedTotal, getTxAllocationRemainder } from './TxAllocationFns';
 
 type ExpenseComposerProps = {
   onClose: () => void;
@@ -46,8 +47,8 @@ export function ExpenseComposer({ onClose, onSave }: ExpenseComposerProps) {
     const quantity = item.quantity.trim() ? Number(item.quantity) : 1;
     return Number.isFinite(price) && Number.isFinite(quantity) ? sum + price * quantity : sum;
   }, 0);
-  const allocatedTotal = budgetAllocations.reduce((sum, allocation) => sum + allocation.amount, 0);
-  const allocationRemainder = expenseTotal - allocatedTotal;
+  const allocatedTotal = getTxAllocatedTotal(budgetAllocations);
+  const allocationRemainder = getTxAllocationRemainder(expenseTotal, budgetAllocations);
   console.log("Budget items:", budgetItems);
 
   useEffect(() => {
@@ -142,7 +143,7 @@ export function ExpenseComposer({ onClose, onSave }: ExpenseComposerProps) {
       window.alert('Check the expense total\n\nEnter item prices that add up to more than zero.');
       return;
     }
-    if (budgetAllocations.reduce((sum, item) => sum + item.amount, 0) > total) {
+    if (getTxAllocationRemainder(total, budgetAllocations) < 0) {
       window.alert('Check budget allocation\n\nAllocated amounts cannot exceed the expense total.');
       return;
     }
