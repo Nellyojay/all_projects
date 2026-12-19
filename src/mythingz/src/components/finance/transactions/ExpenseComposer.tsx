@@ -233,7 +233,7 @@ export function ExpenseComposer({ onClose, onSave }: ExpenseComposerProps) {
                       setSelectedBudgetItemId(selectedId);
                       const selectedItem = allocatableBudgetItems.find((item) => String(item.id) === selectedId);
                       setBudgetAllocationAmount(
-                        selectedItem ? String(selectedItem.actual_amount) : '',
+                        selectedItem ? String(selectedItem.remaining_amount) : '',
                       );
                     }}
                     aria-label="Choose a budget item"
@@ -255,7 +255,7 @@ export function ExpenseComposer({ onClose, onSave }: ExpenseComposerProps) {
                     max={Math.max(0, allocationRemainder)}
                     value={budgetAllocationAmount}
                     onChange={(event) => setBudgetAllocationAmount(event.currentTarget.value)}
-                    placeholder={`Amount · up to ${Math.max(0, allocationRemainder)}`}
+                    placeholder={`UGX ${Math.max(0, allocationRemainder)} remaining to allocate`}
                     aria-label="Amount to allocate to this budget item"
                     className="expense-composer-input"
                   />
@@ -305,7 +305,7 @@ export function ExpenseComposer({ onClose, onSave }: ExpenseComposerProps) {
                 })}
                 <span className="expense-composer-allocationBalance">
                   {allocatedTotal > 0
-                    ? `${Math.max(0, allocationRemainder).toLocaleString('en-UG')} UGX remains unallocated. You can leave this balance unassigned.`
+                    ? `UGX ${Math.max(0, allocationRemainder).toLocaleString('en-UG')} remains unallocated. You can leave this balance unalloacted.`
                     : 'Choose one or more items, or leave the full expense unallocated.'}
                 </span>
               </>

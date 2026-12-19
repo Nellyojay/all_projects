@@ -16,7 +16,8 @@ export type BudgetAllocationOption = {
   budget_id: number;
   period_item_id: number | null;
   name: string;
-  actual_amount: number;
+  allocated_amounts: number;
+  remaining_amount: number;
   budget_type: 'normal' | 'recurring';
   template_name: string;
   period_status: string;
@@ -176,20 +177,20 @@ export function getBudgetAllocationOptions(
       .map((budget) => [budget.id, budget]),
   );
   const transactionsById = new Map(transactions.map((transaction) => [transaction.id, transaction]));
-  const actualAmounts = new Map<number, number>();
+  const allocatedAmounts = new Map<number, number>();
   for (const allocation of allocations) {
     if (allocation.budget_item_id === null) continue;
     const transaction = transactionsById.get(allocation.transaction_id);
     if (!transaction || transaction.kind !== 'expense' || transaction.loan_id !== null
       || transaction.transfer_id !== null || transaction.refund_of_transaction_id !== null) continue;
-    actualAmounts.set(
+    allocatedAmounts.set(
       allocation.budget_item_id,
-      (actualAmounts.get(allocation.budget_item_id) ?? 0) + allocation.amount,
+      (allocatedAmounts.get(allocation.budget_item_id) ?? 0) + allocation.amount,
     );
   }
 
   return budgetItems
-    .filter((item) => eligibleBudgets.has(item.budget_id))
+    .filter((item) => eligibleBudgets.has(item.budget_id) && (item.allocated_budget_amount * item.quantity) > (allocatedAmounts.get(item.id) ?? 0))
     .sort((left, right) => {
       const leftBudget = eligibleBudgets.get(left.budget_id);
       const rightBudget = eligibleBudgets.get(right.budget_id);
@@ -204,7 +205,8 @@ export function getBudgetAllocationOptions(
         budget_id: item.budget_id,
         period_item_id: null,
         name: item.name,
-        actual_amount: actualAmounts.get(item.id) ?? 0,
+        allocated_amounts: allocatedAmounts.get(item.id) ?? 0,
+        remaining_amount: (item.allocated_budget_amount * item.quantity) - (allocatedAmounts.get(item.id) ?? 0),
         budget_type: budget.type,
         template_name: budget.name,
         period_status: budget.status,
