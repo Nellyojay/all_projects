@@ -106,6 +106,8 @@ export function SharedBudgetManager({
   const [selectedBudgetId, setSelectedBudgetId] = useState<number | null>(null);
   const [budgetDeleteEligibility, setBudgetDeleteEligibility] = useState<{ budgetId: number; allowed: boolean } | null>(null);
   const [detailsError, setDetailsError] = useState<string | null>(null);
+  const [displayItemAllocations, setDisplayItemAllocations] = useState<number | null>(null);
+  const [editingBudgetItemId, setEditingBudgetItemId] = useState<number | null>(null);
   const [allocationDraft, setAllocationDraft] = useState<{
     budgetId: number;
     values: Record<number, string>;
@@ -116,7 +118,7 @@ export function SharedBudgetManager({
     setSelectedBudgetId(null);
     setAllocationDraft(null);
     setPendingClose(null);
-    console.log("BUdget details closed.")
+    setEditingBudgetItemId(null);
   }, []);
   useModalBack(selectedBudgetId !== null, closeBudgetDetails);
 
@@ -447,60 +449,92 @@ export function SharedBudgetManager({
             <p className="normal-budget-muted normal-budget-details-description">{selectedBudget.description}</p>
           ) : null}
           <section className="normal-budget-details-items" aria-label="Budget items and allocations">
-            <h2 className="recurring-budget-subheading">Budget items</h2>
+            <h2 className="recurring-budget-subheading">
+              Budget items
+              <span className="normal-budget-muted font-medium">Click on item to view allocations</span>
+            </h2>
             {loadingSelectedItems ? (
               <p className="normal-budget-muted">Loading budget items…</p>
             ) : selectedItems.length ? selectedItems.map((item) => (
-              <div key={item.id} className="normal-budget-item-row">
+              <span
+                key={item.id}
+                className="normal-budget-item-row"
+                onClick={() => setDisplayItemAllocations((current) => current === item.id ? null : item.id)}
+              >
                 <span className="normal-budget-item-copy">
-                  <strong>{item.name}</strong>
-                  <span className="normal-budget-muted">
-                    <span>Budgeted: {money(item.allocated_budget_amount * item.quantity)}</span>
-                    <span>Spent: {money(item.actual_amount)}</span>
-                    <span>Remaining: {money(item.remaining_amount)}</span>
-                  </span>
-                  {allocationsByItem[item.id]?.length ? (
-                    <span className="normal-budget-item-transactions">
-                      {allocationsByItem[item.id].map((allocation) => (
-                        <button
-                          key={allocation.transaction_id}
-                          type="button"
-                          className="normal-budget-item-transaction"
-                          onClick={() => onOpenExpense(allocation.transaction_id)}
-                        >
-                          <span>{allocation.title} · {formattedDate(allocation.date) ?? allocation.date}</span>
-                          <strong>{money(allocation.amount)}</strong>
-                        </button>
-                      ))}
+                  <span>{item.name} | {item.quantity} @{money(item.allocated_budget_amount)}</span>
+                  {displayItemAllocations !== item.id && (
+                    <span className="normal-budget-muted">
+                      <span>Budgeted: {money(item.allocated_budget_amount * item.quantity)}</span>
+                      <span>Spent: {money(item.actual_amount)}</span>
+                      <span>Remaining: {money(item.remaining_amount)}</span>
                     </span>
-                  ) : null}
+                  )}
+                  {displayItemAllocations === item.id && (
+                    <span>
+                      <span className="normal-budget-muted">
+                        <span>Budgeted: {money(item.allocated_budget_amount * item.quantity)}</span>
+                        <span>Spent: {money(item.actual_amount)}</span>
+                        <span>Remaining: {money(item.remaining_amount)}</span>
+                      </span>
+                      {allocationsByItem[item.id]?.length ? (
+                        <span className="normal-budget-item-transactions">
+                          {allocationsByItem[item.id].map((allocation) => (
+                            <button
+                              key={allocation.transaction_id}
+                              type="button"
+                              className="normal-budget-item-transaction"
+                              onClick={() => onOpenExpense(allocation.transaction_id)}
+                            >
+                              <span>{allocation.title} · {formattedDate(allocation.date) ?? allocation.date}</span>
+                              <strong>{money(allocation.amount)}</strong>
+                            </button>
+                          ))}
+                        </span>
+                      ) : null}
+                    </span>)}
                 </span>
                 {selectedBudget.status !== 'closed' ? (
                   <div className="normal-budget-allocation-control">
-                    <input
-                      aria-label={`Unit allocation for ${item.name}`}
-                      type="number"
-                      min="0"
-                      step="1"
-                      value={allocationDrafts[item.id]}
-                      onChange={(event) => {
-                        const value = event.currentTarget.value;
-                        if (selectedBudgetId !== null) {
-                          setAllocationDraft((draft) => ({
-                            budgetId: selectedBudgetId,
-                            values: {
-                              ...(draft?.budgetId === selectedBudgetId ? draft.values : {}),
-                              [item.id]: value,
-                            },
-                          }));
-                        }
-                      }}
-                      className="normal-budget-input normal-budget-input--allocation"
-                    />
-                    <button type="button" onClick={() => void saveAllocation(item)} className="normal-budget-action">Save</button>
+                    {editingBudgetItemId === item.id ? (
+                      <>
+                        <input
+                          aria-label={`Unit allocation for ${item.name}`}
+                          type="number"
+                          placeholder='0'
+                          min="0"
+                          step="1"
+                          value={allocationDrafts[item.id]}
+                          onChange={(event) => {
+                            const value = event.currentTarget.value;
+                            if (selectedBudgetId !== null) {
+                              setAllocationDraft((draft) => ({
+                                budgetId: selectedBudgetId,
+                                values: {
+                                  ...(draft?.budgetId === selectedBudgetId ? draft.values : {}),
+                                  [item.id]: value,
+                                },
+                              }));
+                            }
+                          }}
+                          className="normal-budget-input normal-budget-input--allocation"
+                        />
+
+                        <button type="button" onClick={() => void saveAllocation(item)} className="normal-budget-action">
+                          Update
+                        </button>
+                        <button type="button" onClick={() => setEditingBudgetItemId(null)} className="normal-budget-action">
+                          X
+                        </button>
+                      </>
+                    ) : (
+                      <button type="button" onClick={() => setEditingBudgetItemId(item.id)} className="normal-budget-action">
+                        Update Budget Amount
+                      </button>
+                    )}
                   </div>
                 ) : <strong>{money(item.allocated_budget_amount * item.quantity)}</strong>}
-              </div>
+              </span>
             )) : !loadingSelectedItems ? (
               <p className="normal-budget-muted">No items have been added to this budget.</p>
             ) : null}
@@ -508,7 +542,7 @@ export function SharedBudgetManager({
           {pendingClose === selectedBudget.id ? (
             <div className="normal-budget-card-panel normal-budget-close-review">
               <strong>Review before closing</strong>
-              <p className="normal-budget-muted">
+              <p className="normal-budget-muted py-2">
                 Closing only locks this budget; it does not create or change expenses. Actual expenses remain separate records and count toward this budget when allocated.
                 {' '}Allocated {money(selectedBudget.total_allocated)} · actual expenses {money(selectedBudget.actual_amount)} ·
                 {' '}{money(selectedBudget.remaining_amount)} remaining.
@@ -520,8 +554,7 @@ export function SharedBudgetManager({
                 <button type="button" onClick={() => setPendingClose(null)} className="normal-budget-action">Cancel</button>
               </div>
             </div>
-          ) : null}
-          {selectedBudget.status === 'closed' ? (
+          ) : selectedBudget.status === 'closed' ? (
             <button type="button" onClick={() => void changeStatus(selectedBudget, false)} className="normal-budget-action normal-budget-close-action">
               Reopen budget
             </button>
@@ -530,6 +563,7 @@ export function SharedBudgetManager({
               Review and close budget
             </button>
           )}
+
         </DetailsModal>
       ) : null}
 

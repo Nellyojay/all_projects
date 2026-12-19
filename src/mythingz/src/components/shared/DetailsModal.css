@@ -1,6 +1,5 @@
 .record-details-page {
   position: fixed;
-  padding-bottom: 32px;
   inset: 0;
   z-index: 1000;
   display: flex;
@@ -16,10 +15,8 @@
   width: 100%;
   max-width: 960px;
   min-height: 100dvh;
-  margin-inline: auto;
-  padding-top: env(safe-area-inset-top);
   padding-inline: 12px;
-  padding-bottom: max(24px, env(safe-area-inset-bottom));
+  padding-bottom: 12px;
   background-color: #000;
 }
 
@@ -28,7 +25,7 @@
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
-  padding-block: 8px;
+  padding-block: 12px;
   border-bottom: 1px solid #323232;
   background-color: #000;
 }
@@ -86,4 +83,5 @@
   flex-direction: column;
   width: 100%;
   margin-inline: auto;
+  padding-bottom: 48px;
 }
