@@ -390,7 +390,7 @@ export function SharedBudgetManager({
                 </span>
               </span>
               <span className="normal-budget-card-status">
-                <span className="recurring-budget-status">
+                <span className={`recurring-budget-status ${budget.status === 'active' ? 'el-active' : 'el-reddish'} text-sm`}>
                   {statusLabel(budget.status)}
                 </span>
                 <span aria-hidden="true" style={{ color: '#A3A3A3' }}>›</span>
@@ -432,7 +432,9 @@ export function SharedBudgetManager({
             ) : null}
             <span className='el-center mb-2'>
               <span className="record-details-infoLabel">STATUS:</span>
-              <span className="el-active text-sm">{statusLabel(selectedBudget.status)}</span>
+              <span className={`${selectedBudget.status === 'active' ? 'el-active' : 'el-reddish'} text-sm`}>
+                {statusLabel(selectedBudget.status)}
+              </span>
             </span>
             <div className="normal-budget-summary">
               <span>Budgeted: <strong>{money(selectedBudget.total_allocated)}</strong></span>
@@ -451,7 +453,6 @@ export function SharedBudgetManager({
           <section className="normal-budget-details-items" aria-label="Budget items and allocations">
             <h2 className="recurring-budget-subheading">
               Budget items
-              <span className="normal-budget-muted font-medium">Click on item to view allocations</span>
             </h2>
             {loadingSelectedItems ? (
               <p className="normal-budget-muted">Loading budget items…</p>
@@ -459,24 +460,27 @@ export function SharedBudgetManager({
               <span
                 key={item.id}
                 className="normal-budget-item-row"
-                onClick={() => setDisplayItemAllocations((current) => current === item.id ? null : item.id)}
               >
                 <span className="normal-budget-item-copy">
-                  <span>{item.name} | {item.quantity} @{money(item.allocated_budget_amount)}</span>
-                  {displayItemAllocations !== item.id && (
+                  <span
+                    onClick={() => setDisplayItemAllocations((current) => current === item.id ? null : item.id)}
+                    className="normal-budget-item-name"
+                  >
+                    <span>
+                      {item.name} | {item.quantity} @{money(item.allocated_budget_amount)}
+
+                    </span>
                     <span className="normal-budget-muted">
                       <span>Budgeted: {money(item.allocated_budget_amount * item.quantity)}</span>
                       <span>Spent: {money(item.actual_amount)}</span>
                       <span>Remaining: {money(item.remaining_amount)}</span>
+                      <span className="pt-2 font-bold opacity-40">
+                        View Allocations {displayItemAllocations === item.id ? '▲' : '▼'}
+                      </span>
                     </span>
-                  )}
+                  </span>
                   {displayItemAllocations === item.id && (
                     <span>
-                      <span className="normal-budget-muted">
-                        <span>Budgeted: {money(item.allocated_budget_amount * item.quantity)}</span>
-                        <span>Spent: {money(item.actual_amount)}</span>
-                        <span>Remaining: {money(item.remaining_amount)}</span>
-                      </span>
                       {allocationsByItem[item.id]?.length ? (
                         <span className="normal-budget-item-transactions">
                           {allocationsByItem[item.id].map((allocation) => (
@@ -491,7 +495,7 @@ export function SharedBudgetManager({
                             </button>
                           ))}
                         </span>
-                      ) : null}
+                      ) : (<span className="normal-budget-muted normal-budget-item-transactions">No allocations for this item.</span>)}
                     </span>)}
                 </span>
                 {selectedBudget.status !== 'closed' ? (
@@ -504,7 +508,7 @@ export function SharedBudgetManager({
                           placeholder='0'
                           min="0"
                           step="1"
-                          value={allocationDrafts[item.id]}
+                          value={allocationDrafts[item.id] ?? inputValue(item.allocated_budget_amount)}
                           onChange={(event) => {
                             const value = event.currentTarget.value;
                             if (selectedBudgetId !== null) {
