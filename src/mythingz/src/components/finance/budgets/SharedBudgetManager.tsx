@@ -116,6 +116,7 @@ export function SharedBudgetManager({
     setSelectedBudgetId(null);
     setAllocationDraft(null);
     setPendingClose(null);
+    console.log("BUdget details closed.")
   }, []);
   useModalBack(selectedBudgetId !== null, closeBudgetDetails);
 
@@ -217,14 +218,15 @@ export function SharedBudgetManager({
   };
 
   const saveAllocation = async (item: SharedBudgetItem) => {
-    const amount = Number(allocationDrafts[item.id] ?? item.allocated_expense_amount);
+    const amount = Number(allocationDrafts[item.id]);
     if (!Number.isSafeInteger(amount) || amount < 0) {
       setError('Enter a whole, non-negative allocation amount.');
       return;
     }
     try {
-      await adjustSharedBudgetItem(item.id, amount, 'Allocation updated');
+      await adjustSharedBudgetItem(item.id, amount, 'Budget Allocation Updated');
       setError(null);
+      setAllocationDraft(null);
       await refresh();
     } catch (reason) {
       if (reason instanceof Error && reason.message.includes('below current spending')
@@ -474,14 +476,13 @@ export function SharedBudgetManager({
                   ) : null}
                 </span>
                 {selectedBudget.status !== 'closed' ? (
-                  <div className="opacity-40 normal-budget-allocation-control">
+                  <div className="normal-budget-allocation-control">
                     <input
                       aria-label={`Unit allocation for ${item.name}`}
                       type="number"
                       min="0"
                       step="1"
-                      disabled
-                      value={allocationDrafts[item.id] ?? String(item.allocated_expense_amount)}
+                      value={allocationDrafts[item.id]}
                       onChange={(event) => {
                         const value = event.currentTarget.value;
                         if (selectedBudgetId !== null) {
@@ -498,7 +499,7 @@ export function SharedBudgetManager({
                     />
                     <button type="button" onClick={() => void saveAllocation(item)} className="normal-budget-action">Save</button>
                   </div>
-                ) : <strong>{money(item.allocated_budget_amount)}</strong>}
+                ) : <strong>{money(item.allocated_budget_amount * item.quantity)}</strong>}
               </div>
             )) : !loadingSelectedItems ? (
               <p className="normal-budget-muted">No items have been added to this budget.</p>

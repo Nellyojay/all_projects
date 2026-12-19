@@ -399,14 +399,16 @@ export async function adjustSharedBudgetItem(
   if (budget.status === 'closed' || budget.status === 'cancelled') {
     throw new Error('Reopen the budget before adjusting its allocation.');
   }
-  const updatedAllocatedAmount = newAmount * item.quantity;
+  const updatedAllocatedAmount = newAmount;
   if (!Number.isSafeInteger(updatedAllocatedAmount)) {
     throw new Error('The total budget allocation is too large.');
   }
   const actual = actualTotalsByItem.get(item.id) ?? 0;
-  if (updatedAllocatedAmount < actual && !confirmBelowActual) {
+  if ((updatedAllocatedAmount * item.quantity) < actual && !confirmBelowActual) {
     throw new Error('The new allocation is below current spending. Confirm the reduction to continue.');
   }
+
+  await budgetsApi.budgetItems.update(item.id, { allocated_budget_amount: updatedAllocatedAmount });
   const timestamp = currentTimestamp();
   await budgetsApi.itemAdjustments.create({
     budget_item_id: item.id,
