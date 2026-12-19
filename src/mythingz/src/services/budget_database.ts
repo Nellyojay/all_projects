@@ -1032,9 +1032,11 @@ export async function saveTransactionBudgetAllocations(
   if (new Set(allocations.map((allocation) => allocation.budgetItemId)).size !== allocations.length) {
     throw new Error('Allocate each expense to a budget item only once.');
   }
-  const [transactions, budgets, items, mappings, refunds, existing] = await Promise.all([
-    transactionsApi.list(), budgetsApi.budgets.list(), budgetsApi.budgetItems.list(),
-    budgetsApi.legacyBudgetItemMap.list(), budgetsApi.transactionRefunds.list(),
+  const [transactions, items, mappings, refunds, existing] = await Promise.all([
+    transactionsApi.list(),
+    budgetsApi.budgetItems.list(),
+    budgetsApi.legacyBudgetItemMap.list(),
+    budgetsApi.transactionRefunds.list(),
     budgetsApi.transactionAllocations.list(),
   ]);
   const transaction = transactions.find((row) => row.id === transactionId);
@@ -1044,10 +1046,6 @@ export async function saveTransactionBudgetAllocations(
   }
   if (allocations.reduce((sum, allocation) => sum + allocation.amount, 0) > transaction.amount) {
     throw new Error('Budget item allocations cannot exceed the expense total.');
-  }
-  if (existing.some((allocation) => allocation.transaction_id === transactionId
-    && budgets.find((budget) => budget.id === allocation.budget_id)?.status === 'closed')) {
-    throw new Error('Reopen the closed budget period before changing allocations so its history is corrected intentionally.');
   }
   if (refunds.some((refund) => refund.original_transaction_id === transactionId)) {
     throw new Error('Expense allocations cannot be changed after a refund has been recorded.');

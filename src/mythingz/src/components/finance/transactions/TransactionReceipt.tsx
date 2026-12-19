@@ -116,11 +116,9 @@ export function TransactionReceipt({ transaction, onClose, onChanged }: Transact
   const allocationLoading = budgetsLoading || transactionsLoading;
   const allocationDataError = budgetsError ?? transactionsError;
   const allocationsLoaded = !allocationLoading && !allocationDataError;
-  const allocationsLocked = savedAllocations.some((allocation) =>
-    !['active', 'awaiting_review'].includes(allocation.period_status),
-  );
   const budgetAllocations = toBudgetAllocations(budgetOptions, allocationAmounts);
   const budgetAllocatedTotal = getTxAllocatedTotal(budgetAllocations);
+  const remainingTrxAmount = Math.max(0, transaction.amount - getTxAllocatedTotal(savedAllocations));
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -235,6 +233,10 @@ export function TransactionReceipt({ transaction, onClose, onChanged }: Transact
     const allocations = toBudgetAllocations(budgetOptions, allocationAmounts);
     if (getTxAllocationRemainder(transaction.amount, allocations) < 0) {
       setAllocationError('Allocations cannot exceed the full expense amount.');
+      return;
+    }
+    if (getTxAllocatedTotal(allocations) > remainingTrxAmount) {
+      setAllocationError('Allocations cannot exceed the remaining transaction amount.');
       return;
     }
     setAllocationSaving(true);
@@ -446,15 +448,10 @@ export function TransactionReceipt({ transaction, onClose, onChanged }: Transact
                   )}
                   {savedAllocations.length ? (
                     <span className="transaction-receipt-refundHint">
-                      {money(Math.max(0, transaction.amount - savedAllocations
-                        .reduce((sum, allocation) => sum + allocation.amount, 0)))} remains unallocated.
+                      {money(remainingTrxAmount)} remains unallocated.
                     </span>
                   ) : null}
-                  {allocationsLocked ? (
-                    <span className="transaction-receipt-refundError">
-                      Reopen the closed period or restore the budget period before changing these allocations.
-                    </span>
-                  ) : showAllocationForm ? (
+                  {showAllocationForm ? (
                     <form onSubmit={(event) => void submitBudgetAllocations(event)} className="transaction-receipt-refundForm">
                       <strong>Split this expense across budget items</strong>
                       {budgetOptions.length ? budgetOptions.map((item) => (
