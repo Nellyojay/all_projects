@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   EXPENSE_CATEGORIES,
-  getSupabaseAllocatableBudgetItems,
   InsufficientBalanceError,
+  localDateKey,
   type ExpenseDraft,
-  type SupabaseAllocatableBudgetItem,
 } from '../../../services/database';
 import { useFinanceData } from '../../../web/FinanceDataProvider';
+import { useBudgetData } from '../../../web/BudgetDataProvider';
+import { useTransactionData } from '../../../web/TransactionDataProvider';
+import { getBudgetAllocationOptions } from '../../../web/financeDataSelectors';
 import { AccountPicker } from '../accounts/account';
 import { ItemizedItemsEditor } from '../../lists/itemizedItems';
 import './ExpenseComposer.css';
@@ -28,6 +30,8 @@ let nextExpenseComposerEntryId = 0;
 
 export function ExpenseComposer({ onClose, onSave }: ExpenseComposerProps) {
   const { accounts, isLoading: accountsLoading } = useFinanceData();
+  const { budgets, budgetItems, isLoading: budgetsLoading, error: budgetError } = useBudgetData();
+  const { transactions, allocations, isLoading: transactionsLoading } = useTransactionData();
   const location = useLocation();
   const navigate = useNavigate();
   const historyEntryId = useRef<string | null>(null);
@@ -37,7 +41,6 @@ export function ExpenseComposer({ onClose, onSave }: ExpenseComposerProps) {
   const [notes, setNotes] = useState('');
   const [accountId, setAccountId] = useState<string | null>(null);
   const [items, setItems] = useState<ItemizedItem[]>([createEmptyItemizedItem()]);
-  const [budgetItems, setBudgetItems] = useState<SupabaseAllocatableBudgetItem[]>([]);
   const [selectedBudgetItemId, setSelectedBudgetItemId] = useState('');
   const [budgetAllocationAmount, setBudgetAllocationAmount] = useState('');
   const [budgetAllocations, setBudgetAllocations] = useState<NonNullable<ExpenseDraft['budgetAllocations']>>([]);
@@ -49,7 +52,16 @@ export function ExpenseComposer({ onClose, onSave }: ExpenseComposerProps) {
   }, 0);
   const allocatedTotal = getTxAllocatedTotal(budgetAllocations);
   const allocationRemainder = getTxAllocationRemainder(expenseTotal, budgetAllocations);
-  console.log("Budget items:", budgetItems);
+  const allocatableBudgetItems = useMemo(
+    () => getBudgetAllocationOptions(
+      localDateKey(),
+      budgets,
+      budgetItems,
+      transactions,
+      allocations,
+    ),
+    [allocations, budgetItems, budgets, transactions],
+  );
 
   useEffect(() => {
     setAccountId((current) =>
@@ -58,17 +70,6 @@ export function ExpenseComposer({ onClose, onSave }: ExpenseComposerProps) {
         : accounts[0]?.id ?? null,
     );
   }, [accounts]);
-
-  useEffect(() => {
-    let active = true;
-    void getSupabaseAllocatableBudgetItems()
-      .then((rows) => { if (active) setBudgetItems(rows); })
-      .catch((error: unknown) => {
-        console.error('Unable to load budget items', error);
-        if (active) window.alert(`Could not load budgets\n\n${error instanceof Error ? error.message : 'Please try again.'}`);
-      });
-    return () => { active = false; };
-  }, []);
 
   const close = useCallback(() => {
     if (historyEntryId.current) {
@@ -216,7 +217,13 @@ export function ExpenseComposer({ onClose, onSave }: ExpenseComposerProps) {
           />
           <section className="expense-composer-budgetSection" aria-label="Optional budget allocation">
             <span className="expense-composer-label">BUDGET ALLOCATION · OPTIONAL</span>
-            {budgetItems.length ? (
+            {budgetsLoading || transactionsLoading ? (
+              <span className="expense-composer-allocationBalance">Loading budget items…</span>
+            ) : budgetError ? (
+              <span className="expense-composer-allocationBalance" role="alert">
+                Budget items could not be loaded.
+              </span>
+            ) : allocatableBudgetItems.length ? (
               <>
                 <div className="expense-composer-allocationControls">
                   <select
@@ -224,7 +231,7 @@ export function ExpenseComposer({ onClose, onSave }: ExpenseComposerProps) {
                     onChange={(event) => {
                       const selectedId = event.currentTarget.value;
                       setSelectedBudgetItemId(selectedId);
-                      const selectedItem = budgetItems.find((item) => String(item.id) === selectedId);
+                      const selectedItem = allocatableBudgetItems.find((item) => String(item.id) === selectedId);
                       setBudgetAllocationAmount(
                         selectedItem ? String(selectedItem.actual_amount) : '',
                       );
@@ -233,7 +240,7 @@ export function ExpenseComposer({ onClose, onSave }: ExpenseComposerProps) {
                     className="expense-composer-input"
                   >
                     <option value="">Choose a budget item</option>
-                    {budgetItems.map((item) => {
+                    {allocatableBudgetItems.map((item) => {
                       return (
                         <option key={item.id} value={item.id}>
                           {item.budget_type === 'normal' ? 'Normal' : 'Recurring'} · {item.template_name} · {item.name}
@@ -274,7 +281,7 @@ export function ExpenseComposer({ onClose, onSave }: ExpenseComposerProps) {
                   </button>
                 </div>
                 {budgetAllocations.map((allocation) => {
-                  const item = budgetItems.find((candidate) => candidate.id === allocation.budgetItemId);
+                  const item = allocatableBudgetItems.find((candidate) => candidate.id === allocation.budgetItemId);
                   return (
                     <div key={allocation.budgetItemId} className="expense-composer-allocationRow">
                       <span className="expense-composer-allocationName">

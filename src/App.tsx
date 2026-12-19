@@ -14,6 +14,8 @@ import SettingsScreen from './mythingz/src/app/pages/settings';
 import RecurringBudgetsPage from './mythingz/src/app/pages/RecurringBudgetsPage';
 import { UserDataProvider } from './mythingz/src/web/UserDataProvider';
 import { FinanceDataProvider } from './mythingz/src/web/FinanceDataProvider';
+import { BudgetDataProvider } from './mythingz/src/web/BudgetDataProvider';
+import { TransactionDataProvider } from './mythingz/src/web/TransactionDataProvider';
 import { TransactionReceiptProvider } from './mythingz/src/components/finance/transactions/TransactionReceiptProvider';
 import { ModalBackProvider } from './mythingz/src/components/shared/ModalBackProvider';
 import Intro from './components/intro';
@@ -33,15 +35,19 @@ function WorkspaceRoute() {
   if (!user) return <AuthScreen />;
   return (
     <UserDataProvider>
-      <FinanceDataProvider>
-        <ModalBackProvider>
-          <TransactionReceiptProvider>
-            <RecordDetailsModalProvider>
-              <WorkspaceLayout />
-            </RecordDetailsModalProvider>
-          </TransactionReceiptProvider>
-        </ModalBackProvider>
-      </FinanceDataProvider>
+      <TransactionDataProvider>
+        <BudgetDataProvider>
+          <FinanceDataProvider>
+            <ModalBackProvider>
+              <TransactionReceiptProvider>
+                <RecordDetailsModalProvider>
+                  <WorkspaceLayout />
+                </RecordDetailsModalProvider>
+              </TransactionReceiptProvider>
+            </ModalBackProvider>
+          </FinanceDataProvider>
+        </BudgetDataProvider>
+      </TransactionDataProvider>
     </UserDataProvider>
   );
 }

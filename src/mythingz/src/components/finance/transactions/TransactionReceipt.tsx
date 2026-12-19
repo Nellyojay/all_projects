@@ -1,14 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import {
-  getBudgetItemsForExpenseDate,
   getRefundableAmount,
-  getTransactionBudgetAllocations,
   saveBudgetRefund,
   saveTransactionBudgetAllocations,
 } from '../../../services/database';
 import type { Transaction, Transfer } from '../../../services/database';
-import { loansApi } from '../../../../../api/finance.api';
+import { useBudgetData } from '../../../web/BudgetDataProvider';
+import { useFinanceData } from '../../../web/FinanceDataProvider';
+import { useTransactionData } from '../../../web/TransactionDataProvider';
+import { getBudgetAllocationOptions, getSavedBudgetAllocations } from '../../../web/financeDataSelectors';
 import '../../shared/theme.css';
 import './TransactionReceipt.css';
 import { formattedDate, formattedDateTime } from '../../../../../utils/formatDate';
@@ -21,8 +22,6 @@ import {
 
 type ReceiptRecord = Transaction | Transfer;
 type ReceiptItem = { name: string; quantity: number; unitPrice: number };
-type BudgetAllocationOption = Awaited<ReturnType<typeof getBudgetItemsForExpenseDate>>[number];
-type SavedBudgetAllocation = Awaited<ReturnType<typeof getTransactionBudgetAllocations>>[number];
 
 type TransactionReceiptProps = {
   transaction: ReceiptRecord;
@@ -57,24 +56,32 @@ function expenseReceiptNotes(notes: string): { description: string; items: Recei
 }
 
 export function TransactionReceipt({ transaction, onClose, onChanged }: TransactionReceiptProps) {
-  const [loanDetails, setLoanDetails] = useState<{ principal: number; fees: number } | null>(null);
-  const [loanDetailsUnavailable, setLoanDetailsUnavailable] = useState(false);
+  const { loans, isLoading: financeLoading } = useFinanceData();
+  const { budgets, budgetItems, isLoading: budgetsLoading, error: budgetsError } = useBudgetData();
+  const {
+    transactions,
+    allocations,
+    isLoading: transactionsLoading,
+    error: transactionsError,
+    refresh: refreshTransactions,
+  } = useTransactionData();
   const [refundRemaining, setRefundRemaining] = useState(0);
   const [showRefundForm, setShowRefundForm] = useState(false);
   const [refundAmount, setRefundAmount] = useState('');
   const [refundSaving, setRefundSaving] = useState(false);
   const [refundError, setRefundError] = useState<string | null>(null);
-  const [budgetOptions, setBudgetOptions] = useState<BudgetAllocationOption[]>([]);
-  const [savedAllocations, setSavedAllocations] = useState<SavedBudgetAllocation[]>([]);
-  const [allocationAmounts, setAllocationAmounts] = useState<Record<number, string>>({});
+  const [allocationDraft, setAllocationDraft] = useState<{
+    transactionId: number;
+    amounts: Record<number, string>;
+  } | null>(null);
   const [showAllocationForm, setShowAllocationForm] = useState(false);
-  const [allocationLoading, setAllocationLoading] = useState(true);
   const [allocationSaving, setAllocationSaving] = useState(false);
   const [allocationError, setAllocationError] = useState<string | null>(null);
-  const [allocationsLoaded, setAllocationsLoaded] = useState(false);
   const isTransfer = 'from_account_id' in transaction;
   const isExpense = !isTransfer && transaction.kind === 'expense';
   const loanId = isTransfer ? null : transaction.loan_id;
+  const loanDetails = loanId === null ? null : loans.find((loan) => loan.id === loanId) ?? null;
+  const loanDetailsUnavailable = loanId !== null && !financeLoading && !loanDetails;
   const type = isTransfer
     ? 'Transfer'
     : transaction.refund_of_transaction_id !== null
@@ -86,6 +93,29 @@ export function TransactionReceipt({ transaction, onClose, onChanged }: Transact
           : isExpense ? transaction.category : 'Income received';
   const reference = referenceFor(transaction);
   const expenseNotes = isExpense ? expenseReceiptNotes(transaction.notes) : null;
+  const budgetOptions = useMemo(
+    () => getBudgetAllocationOptions(
+      transaction.created_at,
+      budgets,
+      budgetItems,
+      transactions,
+      allocations,
+    ),
+    [allocations, budgetItems, budgets, transaction.created_at, transactions],
+  );
+  const savedAllocations = useMemo(
+    () => getSavedBudgetAllocations(transaction.id, budgets, budgetItems, allocations),
+    [allocations, budgetItems, budgets, transaction.id],
+  );
+  const allocationAmounts = useMemo(
+    () => allocationDraft?.transactionId === transaction.id
+      ? allocationDraft.amounts
+      : toAllocationAmounts(savedAllocations),
+    [allocationDraft, savedAllocations, transaction.id],
+  );
+  const allocationLoading = budgetsLoading || transactionsLoading;
+  const allocationDataError = budgetsError ?? transactionsError;
+  const allocationsLoaded = !allocationLoading && !allocationDataError;
   const allocationsLocked = savedAllocations.some((allocation) =>
     !['active', 'awaiting_review'].includes(allocation.period_status),
   );
@@ -189,22 +219,6 @@ export function TransactionReceipt({ transaction, onClose, onChanged }: Transact
   }, [onClose]);
 
   useEffect(() => {
-    if (loanId === null) return;
-    let active = true;
-    void loansApi.list().then((loans) => {
-      const details = loans.find((loan) => loan.id === loanId) ?? null;
-      if (active) {
-        setLoanDetails(details ? { principal: details.principal, fees: details.fees } : null);
-        setLoanDetailsUnavailable(details === null);
-      }
-    }).catch((error: unknown) => {
-      console.error('Unable to load loan details for transaction receipt', error);
-      if (active) setLoanDetailsUnavailable(true);
-    });
-    return () => { active = false; };
-  }, [loanId]);
-
-  useEffect(() => {
     if (!isExpense) return;
     let active = true;
     void getRefundableAmount(transaction.id)
@@ -212,27 +226,6 @@ export function TransactionReceipt({ transaction, onClose, onChanged }: Transact
       .catch((error: unknown) => {
         console.error('Unable to load refundable expense balance', error);
         if (active) setRefundError('Refund availability could not be loaded.');
-      });
-    void Promise.all([
-      getBudgetItemsForExpenseDate(transaction.created_at),
-      getTransactionBudgetAllocations(transaction.id),
-    ])
-      .then(([options, allocations]) => {
-        if (!active) return;
-        setBudgetOptions(options);
-        setSavedAllocations(allocations);
-        setAllocationAmounts(toAllocationAmounts(allocations));
-        setAllocationsLoaded(true);
-        setAllocationError(null);
-      })
-      .catch((error: unknown) => {
-        console.error('Unable to load budget allocations for expense', error);
-        if (active) {
-          setAllocationError('Budget allocations could not be loaded.');
-        }
-      })
-      .finally(() => {
-        if (active) setAllocationLoading(false);
       });
     return () => { active = false; };
   }, [isExpense, transaction.id]);
@@ -255,22 +248,11 @@ export function TransactionReceipt({ transaction, onClose, onChanged }: Transact
     } finally {
       setAllocationSaving(false);
     }
-    setSavedAllocations(allocations.flatMap((allocation) => {
-      const option = budgetOptions.find((item) => item.id === allocation.budgetItemId);
-      return option ? [{
-        period_item_id: option.period_item_id,
-        budget_item_id: option.id,
-        budget_id: option.budget_id,
-        amount: allocation.amount,
-        item_name: option.name,
-        template_name: option.template_name,
-        period_status: option.period_status,
-        budget_type: option.budget_type,
-      }] : [];
-    }));
+    setAllocationDraft(null);
     setShowAllocationForm(false);
     try {
-      await onChanged?.();
+      if (onChanged) await onChanged();
+      else refreshTransactions();
     } catch (reason) {
       console.error('Unable to refresh finances after allocation update', reason);
       window.alert('Budget allocation saved, but the finance view could not be refreshed.');
@@ -483,9 +465,12 @@ export function TransactionReceipt({ transaction, onClose, onChanged }: Transact
                             min="0"
                             step="1"
                             value={allocationAmounts[item.id] ?? ''}
-                            onChange={(event) => setAllocationAmounts({
-                              ...allocationAmounts,
-                              [item.id]: event.currentTarget.value,
+                            onChange={(event) => setAllocationDraft({
+                              transactionId: transaction.id,
+                              amounts: {
+                                ...allocationAmounts,
+                                [item.id]: event.currentTarget.value,
+                              },
                             })}
                             aria-label={`Amount allocated to ${item.template_name} · ${item.name}`}
                             className="transaction-receipt-refundInput"
@@ -500,8 +485,10 @@ export function TransactionReceipt({ transaction, onClose, onChanged }: Transact
                         Allocated {money(budgetAllocatedTotal)} of {money(transaction.amount)}.
                         {' '}{money(Math.max(0, getTxAllocationRemainder(transaction.amount, budgetAllocations)))} will remain unallocated.
                       </span>
-                      {allocationError ? (
-                        <span role="alert" className="transaction-receipt-refundError">{allocationError}</span>
+                      {allocationError || allocationDataError ? (
+                        <span role="alert" className="transaction-receipt-refundError">
+                          {allocationError ?? 'Budget allocations could not be loaded.'}
+                        </span>
                       ) : null}
                       <div className="transaction-receipt-refundActions">
                         <button
@@ -532,8 +519,10 @@ export function TransactionReceipt({ transaction, onClose, onChanged }: Transact
                   )}
                 </>
               )}
-              {allocationError && !showAllocationForm ? (
-                <span role="alert" className="transaction-receipt-refundError">{allocationError}</span>
+              {(allocationError || allocationDataError) && !showAllocationForm ? (
+                <span role="alert" className="transaction-receipt-refundError">
+                  {allocationError ?? 'Budget allocations could not be loaded.'}
+                </span>
               ) : null}
             </div>
           ) : null}

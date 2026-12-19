@@ -1,7 +1,5 @@
 import { useCallback, useState, type ReactNode } from 'react';
-import { getTransferById } from '../../../services/database';
-import type { Transaction } from '../../../services/database';
-import { accountsApi, transactionsApi } from '../../../../../api/finance.api';
+import { useFinanceData } from '../../../web/FinanceDataProvider';
 import { TransactionReceipt } from './TransactionReceipt';
 import { useModalBack } from '../../shared/ModalBackContext';
 import {
@@ -12,6 +10,7 @@ import {
 } from './TransactionReceiptContext';
 
 export function TransactionReceiptProvider({ children }: { children: ReactNode }) {
+  const { transactions, transfers } = useFinanceData();
   const [receipt, setReceipt] = useState<{
     record: ReceiptRecord;
     onChanged?: ReceiptOnChanged;
@@ -25,30 +24,19 @@ export function TransactionReceiptProvider({ children }: { children: ReactNode }
     }
 
     const record = target.kind === 'transfer'
-      ? await getTransferById(target.id)
-      : await (async () => {
-        const [transactions, accounts] = await Promise.all([
-          transactionsApi.list(),
-          accountsApi.list(),
-        ]);
-        const transaction = transactions.find((row) => row.id === target.id);
-        if (!transaction) return null;
-        const account = accounts.find((row) => String(row.id) === transaction.account_id);
-        return {
-          ...transaction,
-          account_name: account?.name ?? null,
-        } satisfies Transaction;
-      })();
+      ? transfers.find((transfer) => transfer.id === target.id) ?? null
+      : transactions.find((transaction) => transaction.id === target.id) ?? null;
     if (!record) throw new Error('This finance record could not be found.');
 
     setReceipt({ record, onChanged });
-  }, []);
+  }, [transactions, transfers]);
 
   return (
     <TransactionReceiptContext.Provider value={openReceipt}>
       {children}
       {receipt ? (
         <TransactionReceipt
+          key={`${'from_account_id' in receipt.record ? 'transfer' : 'transaction'}:${receipt.record.id}`}
           transaction={receipt.record}
           onClose={closeReceipt}
           onChanged={receipt.onChanged}

@@ -3,12 +3,10 @@ import {
   adjustBudgetPeriodItem,
   closeBudgetPeriod,
   deleteBudgetTemplate,
-  generateBudgetPeriods,
   getBudgetPeriodItems,
   getBudgetPeriodSummaries,
   getBudgetAlerts,
   getBudgetTemplates,
-  getUnallocatedExpenses,
   localDateKey,
   reopenBudgetPeriod,
   saveBudgetTemplate,
@@ -31,14 +29,18 @@ import { useTransactionReceipt } from '../transactions/useTransactionReceipt';
 import { blankTemplate, type TemplateDraft, type TemplateWithItems } from './recurringBudgets/RecurringBudgetModels';
 import './recurringBudgets/RecurringBudgetStyles.css';
 import { UnallocatedExpenses } from './recurringBudgets/UnallocatedExpenses';
+import { useBudgetData } from '../../../web/BudgetDataProvider';
+import { useTransactionData } from '../../../web/TransactionDataProvider';
+import { getUnallocatedExpensesFromData } from '../../../web/financeDataSelectors';
 
 type UnallocatedExpense = Transaction & { unallocated_amount: number };
 
 export function RecurringBudgetManager({ dashboard = false }: { dashboard?: boolean }) {
   const openTransactionReceipt = useTransactionReceipt();
+  const { refresh: refreshBudgetData } = useBudgetData();
+  const { transactions, allocations } = useTransactionData();
   const [templates, setTemplates] = useState<TemplateWithItems[]>([]);
   const [periods, setPeriods] = useState<BudgetSummary[]>([]);
-  const [unallocated, setUnallocated] = useState<UnallocatedExpense[]>([]);
   const [alerts, setAlerts] = useState<BudgetAlert[]>([]);
   const [selectedPeriodId, setSelectedPeriodId] = useState<number | null>(null);
   const [periodItems, setPeriodItems] = useState<BudgetPeriodItem[]>([]);
@@ -50,18 +52,20 @@ export function RecurringBudgetManager({ dashboard = false }: { dashboard?: bool
   const [compareSecond, setCompareSecond] = useState('');
   const [showAllTemplates, setShowAllTemplates] = useState(false);
   const [showAllUnallocated, setShowAllUnallocated] = useState(false);
+  const unallocated = useMemo(
+    () => getUnallocatedExpensesFromData(transactions, allocations) as UnallocatedExpense[],
+    [allocations, transactions],
+  );
 
   const refresh = useCallback(async () => {
-    await generateBudgetPeriods();
-    const [nextTemplates, nextPeriods, expenses, nextAlerts] = await Promise.all([
+    refreshBudgetData();
+    const [nextTemplates, nextPeriods, nextAlerts] = await Promise.all([
       getBudgetTemplates(true),
       getBudgetPeriodSummaries(),
-      getUnallocatedExpenses(),
       getBudgetAlerts(),
     ]);
     setTemplates(nextTemplates);
     setPeriods(nextPeriods);
-    setUnallocated(expenses);
     setAlerts(nextAlerts);
     const today = localDateKey();
     setSelectedPeriodId((current) =>
@@ -73,7 +77,7 @@ export function RecurringBudgetManager({ dashboard = false }: { dashboard?: bool
         ?? null,
     );
     setLoading(false);
-  }, []);
+  }, [refreshBudgetData]);
 
   useEffect(() => {
     void refresh().catch((reason: unknown) => {

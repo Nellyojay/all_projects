@@ -5,10 +5,6 @@ import {
   canDeleteBudget,
   createNormalBudget,
   deleteBudget as deleteBudgetById,
-  getSharedBudgetItems,
-  getSharedBudgets,
-  getSharedBudgetTransactionAllocations,
-  getUnallocatedExpenses,
   setSharedBudgetClosed,
 } from '../../../services/database';
 import type { SharedBudget, SharedBudgetItem, Transaction } from '../../../services/database';
@@ -19,6 +15,14 @@ import { BudgetGeneralFields } from './BudgetGeneralFields';
 import { UnallocatedExpenses } from './recurringBudgets/UnallocatedExpenses';
 import { useModalBack } from '../../shared/ModalBackContext';
 import { groupTxAllocationsByBudgetItem } from '../transactions/TxAllocationFns';
+import { useBudgetData } from '../../../web/BudgetDataProvider';
+import { useTransactionData } from '../../../web/TransactionDataProvider';
+import {
+  getSharedBudgetAllocationsFromData,
+  getSharedBudgetItemsFromData,
+  getSharedBudgetsFromData,
+  getUnallocatedExpensesFromData,
+} from '../../../web/financeDataSelectors';
 import './recurringBudgets/RecurringBudgetStyles.css';
 import './SharedBudgetManager.css';
 import { formattedDate } from '../../../../../utils/formatDate';
@@ -31,7 +35,6 @@ type SharedBudgetManagerProps = {
 };
 type DraftItem = { draftId: number; name: string; allocatedAmount: number | null; quantity: number | null };
 type UnallocatedExpense = Transaction & { unallocated_amount: number };
-type BudgetTransactionAllocation = Awaited<ReturnType<typeof getSharedBudgetTransactionAllocations>>[number];
 
 let nextDraftItemId = 0;
 
@@ -70,9 +73,29 @@ export function SharedBudgetManager({
   onCreateHandled,
   onOpenExpense,
 }: SharedBudgetManagerProps) {
-  const [budgets, setBudgets] = useState<SharedBudget[]>([]);
-  const [unallocated, setUnallocated] = useState<UnallocatedExpense[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  const {
+    budgets: budgetRows,
+    budgetItems,
+    itemRefundAllocations,
+    isLoading: budgetsLoading,
+    error: budgetsError,
+    refresh: refreshBudgets,
+  } = useBudgetData();
+  const {
+    transactions,
+    allocations,
+    isLoading: transactionsLoading,
+    error: transactionsError,
+    refresh: refreshTransactions,
+  } = useTransactionData();
+  const budgets = useMemo(
+    () => getSharedBudgetsFromData(budgetRows, budgetItems, allocations, 'normal'),
+    [allocations, budgetItems, budgetRows],
+  );
+  const unallocated = useMemo(
+    () => getUnallocatedExpensesFromData(transactions, allocations) as UnallocatedExpense[],
+    [allocations, transactions],
+  );
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -81,65 +104,35 @@ export function SharedBudgetManager({
   const [draftItems, setDraftItems] = useState<DraftItem[]>([emptyDraftItem()]);
   const [saving, setSaving] = useState(false);
   const [selectedBudgetId, setSelectedBudgetId] = useState<number | null>(null);
-  const [selectedBudgetItems, setSelectedBudgetItems] = useState<{ budgetId: number; items: SharedBudgetItem[] } | null>(null);
-  const [selectedBudgetAllocations, setSelectedBudgetAllocations] = useState<{
-    budgetId: number;
-    byItem: Record<number, BudgetTransactionAllocation[]>;
-  } | null>(null);
   const [budgetDeleteEligibility, setBudgetDeleteEligibility] = useState<{ budgetId: number; allowed: boolean } | null>(null);
   const [detailsError, setDetailsError] = useState<string | null>(null);
-  const [allocationDrafts, setAllocationDrafts] = useState<Record<number, string>>({});
+  const [allocationDraft, setAllocationDraft] = useState<{
+    budgetId: number;
+    values: Record<number, string>;
+  } | null>(null);
   const [pendingClose, setPendingClose] = useState<number | null>(null);
   const [showAllUnallocated, setShowAllUnallocated] = useState(false);
   const closeBudgetDetails = useCallback(() => {
     setSelectedBudgetId(null);
+    setAllocationDraft(null);
     setPendingClose(null);
   }, []);
   useModalBack(selectedBudgetId !== null, closeBudgetDetails);
 
-  const refresh = useCallback(async () => {
-    try {
-      const [budgetRows, expenses] = await Promise.all([
-        getSharedBudgets('normal'),
-        getUnallocatedExpenses(),
-      ]);
-      setBudgets(budgetRows);
-      setUnallocated(expenses as UnallocatedExpense[]);
-      setError(null);
-    } catch (reason) {
-      console.error('Unable to load shared budget data', reason);
-      setError('Budgets could not be loaded. Please try again.');
-    } finally {
-      setLoaded(true);
-    }
-  }, []);
-
-  useEffect(() => { void refresh(); }, [refresh]);
+  const refresh = useCallback(() => {
+    refreshBudgets();
+    setError(null);
+  }, [refreshBudgets]);
+  const retry = useCallback(() => {
+    refresh();
+    refreshTransactions();
+  }, [refresh, refreshTransactions]);
 
   const createOpen = createRequested;
 
   useEffect(() => {
     if (selectedBudgetId === null) return;
     let active = true;
-    void Promise.all([
-      getSharedBudgetItems(selectedBudgetId),
-      getSharedBudgetTransactionAllocations(selectedBudgetId),
-    ]).then(([items, allocations]) => {
-      if (active) {
-        setSelectedBudgetItems({ budgetId: selectedBudgetId, items });
-        setSelectedBudgetAllocations({
-          budgetId: selectedBudgetId,
-          byItem: groupTxAllocationsByBudgetItem(allocations),
-        });
-        setAllocationDrafts(Object.fromEntries(items.map((item) => [item.id, String(item.allocated_expense_amount)])));
-      }
-    }).catch((reason: unknown) => {
-      console.error('Unable to load shared budget items', reason);
-      if (active) {
-        setDetailsError('Budget items and transaction allocations could not be loaded. Close and reopen this budget to try again.');
-        setSelectedBudgetItems({ budgetId: selectedBudgetId, items: [] });
-      }
-    });
     void canDeleteBudget(selectedBudgetId).then((allowed) => {
       if (active) setBudgetDeleteEligibility({ budgetId: selectedBudgetId, allowed });
     }).catch((reason: unknown) => {
@@ -159,14 +152,29 @@ export function SharedBudgetManager({
     );
   }, [budgets, query]);
   const selectedBudget = budgets.find((budget) => budget.id === selectedBudgetId) ?? null;
-  const selectedItems = selectedBudgetItems?.budgetId === selectedBudgetId
-    ? selectedBudgetItems.items
-    : [];
-  const allocationsByItem = selectedBudgetAllocations?.budgetId === selectedBudgetId
-    ? selectedBudgetAllocations.byItem
+  const selectedItems = useMemo(
+    () => selectedBudgetId === null
+      ? []
+      : getSharedBudgetItemsFromData(selectedBudgetId, budgetItems, itemRefundAllocations, allocations),
+    [allocations, budgetItems, itemRefundAllocations, selectedBudgetId],
+  );
+  const selectedBudgetAllocations = useMemo(
+    () => selectedBudgetId === null
+      ? []
+      : getSharedBudgetAllocationsFromData(selectedBudgetId, transactions, allocations),
+    [allocations, selectedBudgetId, transactions],
+  );
+  const allocationsByItem = useMemo(
+    () => groupTxAllocationsByBudgetItem(selectedBudgetAllocations),
+    [selectedBudgetAllocations],
+  );
+  const loadingSelectedItems = selectedBudgetId !== null && (budgetsLoading || transactionsLoading);
+  const screenError = error ?? (budgetsError || transactionsError
+    ? 'Budgets and transaction allocations could not be loaded. Please try again.'
+    : null);
+  const allocationDrafts = allocationDraft?.budgetId === selectedBudgetId
+    ? allocationDraft.values
     : {};
-  const loadingSelectedItems = selectedBudgetId !== null
-    && selectedBudgetItems?.budgetId !== selectedBudgetId;
   const resetDraft = () => {
     setName('');
     setDescription('');
@@ -209,7 +217,7 @@ export function SharedBudgetManager({
   };
 
   const saveAllocation = async (item: SharedBudgetItem) => {
-    const amount = Number(allocationDrafts[item.id]);
+    const amount = Number(allocationDrafts[item.id] ?? item.allocated_expense_amount);
     if (!Number.isSafeInteger(amount) || amount < 0) {
       setError('Enter a whole, non-negative allocation amount.');
       return;
@@ -218,10 +226,6 @@ export function SharedBudgetManager({
       await adjustSharedBudgetItem(item.id, amount, 'Allocation updated');
       setError(null);
       await refresh();
-      if (selectedBudgetId !== null) {
-        const items = await getSharedBudgetItems(selectedBudgetId);
-        setSelectedBudgetItems({ budgetId: selectedBudgetId, items });
-      }
     } catch (reason) {
       if (reason instanceof Error && reason.message.includes('below current spending')
         && window.confirm(`${reason.message}\n\nDo you want to confirm this allocation reduction?`)) {
@@ -229,10 +233,6 @@ export function SharedBudgetManager({
           await adjustSharedBudgetItem(item.id, amount, 'Confirmed allocation reduction', true);
           setError(null);
           await refresh();
-          if (selectedBudgetId !== null) {
-            const items = await getSharedBudgetItems(selectedBudgetId);
-            setSelectedBudgetItems({ budgetId: selectedBudgetId, items });
-          }
           return;
         } catch (retryError) {
           console.error('Unable to confirm budget allocation change', retryError);
@@ -281,10 +281,10 @@ export function SharedBudgetManager({
 
   return (
     <div>
-      {error ? (
+      {screenError ? (
         <div role="alert" className="normal-budget-card-panel normal-budget-inline-error">
-          {error}
-          <button type="button" onClick={() => void refresh()} className="normal-budget-action normal-budget-action--spaced">
+          {screenError}
+          <button type="button" onClick={retry} className="normal-budget-action normal-budget-action--spaced">
             Retry
           </button>
         </div>
@@ -358,7 +358,7 @@ export function SharedBudgetManager({
         </BudgetCreationModal>
       ) : null}
 
-      {loaded && !visibleBudgets.length ? (
+      {!budgetsLoading && !transactionsLoading && !visibleBudgets.length ? (
         <section className="recurring-budget-card">
           <h2 className="recurring-budget-subheading">Normal budgets</h2>
           <p className="recurring-budget-muted">No normal budgets yet. Create a budget to plan spending for a date range.</p>
@@ -484,10 +484,15 @@ export function SharedBudgetManager({
                       value={allocationDrafts[item.id] ?? String(item.allocated_expense_amount)}
                       onChange={(event) => {
                         const value = event.currentTarget.value;
-                        setAllocationDrafts((drafts) => ({
-                          ...drafts,
-                          [item.id]: value,
-                        }));
+                        if (selectedBudgetId !== null) {
+                          setAllocationDraft((draft) => ({
+                            budgetId: selectedBudgetId,
+                            values: {
+                              ...(draft?.budgetId === selectedBudgetId ? draft.values : {}),
+                              [item.id]: value,
+                            },
+                          }));
+                        }
                       }}
                       className="normal-budget-input normal-budget-input--allocation"
                     />
