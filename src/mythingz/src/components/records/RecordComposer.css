@@ -234,23 +234,3 @@
   min-height: 100px;
   padding-top: 12px;
 }
-
-.record-composer-save {
-  display: flex;
-  min-height: 52px;
-  justify-content: center;
-  align-items: center;
-  background-color: #E5E5E5;
-  border-radius: 11px;
-  margin-top: 20px;
-}
-
-.record-composer-saveText {
-  color: #202020d2;
-  font-size: 14px;
-  font-weight: 800;
-}
-
-.record-composer-disabled {
-  opacity: 0.6;
-}

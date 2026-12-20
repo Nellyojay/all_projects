@@ -576,9 +576,9 @@ export function RecordComposer({
           <button
             disabled={saving}
             onClick={submit}
-            type="button" className={`record-composer-save${saving ? ' record-composer-disabled' : ''}`}
+            type="button" className={`save-button ${saving ? 'el-disabled' : ''}`}
           >
-            <span className="record-composer-saveText">{saving ? 'Saving…' : 'Save'}</span>
+            <span>{saving ? 'Saving Record…' : 'Save'}</span>
           </button>
         </div>
       </div>

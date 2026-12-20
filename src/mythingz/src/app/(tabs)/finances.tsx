@@ -214,10 +214,10 @@ export default function FinancesScreen() {
           {section === 'transactions' ? (
             <div className="finance-toolbar-actions">
               <button type="button" onClick={() => setComposer('income')} className="finance-add-button">
-                <span className="finance-add-text">+ Add Income</span>
+                <span>+ Add Income</span>
               </button>
               <button type="button" onClick={() => setExpenseComposerOpen(true)} className="finance-add-button">
-                <span className="finance-add-text">+ Add Expense</span>
+                <span>+ Add Expense</span>
               </button>
             </div>
           ) : section === 'budgets' ? (
@@ -238,7 +238,7 @@ export default function FinancesScreen() {
               onClick={section === 'loans' ? addLoan : () => setComposer('transfer')}
               className="finance-add-button"
             >
-              <span className="finance-add-text">
+              <span>
                 + {section === 'loans' ? 'Add loan' : 'Transfer'}
               </span>
             </button>

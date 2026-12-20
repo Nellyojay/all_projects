@@ -348,13 +348,12 @@ export function SharedBudgetManager({
                   };
                 });
               })}
-              monochrome
               showQuantity={true}
               itemsLabel="BUDGET ITEMS"
               totalLabel="Budget total"
             />
             <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-              <button type="submit" disabled={saving} className="normal-budget-action">
+              <button type="submit" disabled={saving} className="global-button font-bold">
                 {saving ? 'Saving…' : 'Create budget'}
               </button>
             </div>

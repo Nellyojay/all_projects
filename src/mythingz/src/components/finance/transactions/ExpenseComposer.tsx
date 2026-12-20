@@ -175,7 +175,7 @@ export function ExpenseComposer({ onClose, onSave }: ExpenseComposerProps) {
       <div className="expense-composer-sheet">
         <div className="expense-composer-header">
           <h1 className="expense-composer-heading">Add expense</h1>
-          <button onClick={close} type="button" className="expense-composer-closeButton">
+          <button onClick={close} type="button" className="global-button">
             Cancel
           </button>
         </div>
@@ -275,9 +275,9 @@ export function ExpenseComposer({ onClose, onSave }: ExpenseComposerProps) {
                       setSelectedBudgetItemId('');
                       setBudgetAllocationAmount('');
                     }}
-                    className="expense-composer-addAllocation"
+                    className="small-save-button"
                   >
-                    Add item
+                    + Add item
                   </button>
                 </div>
                 {budgetAllocations.map((allocation) => {
@@ -327,7 +327,7 @@ export function ExpenseComposer({ onClose, onSave }: ExpenseComposerProps) {
           <button
             type="submit"
             disabled={saving}
-            className={`expense-composer-save${saving ? ' expense-composer-disabled' : ''}`}
+            className={`save-button ${saving ? 'el-disabled' : ''}`}
           >
             {saving ? 'Saving…' : 'Save expense'}
           </button>

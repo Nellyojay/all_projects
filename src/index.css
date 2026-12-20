@@ -81,7 +81,6 @@ body {
   color: inherit;
 }
 
-button:focus-visible,
 textarea:focus-visible,
 a:focus-visible {
   outline: 1px solid #f5f5f5c7;
@@ -331,14 +330,58 @@ textarea::placeholder {
 }
 
 .el-active {
-  color: rgb(0, 255, 0, .5);
+  color: rgba(100, 255, 100, 0.618);
 }
 
 .el-reddish {
-  color: rgb(255, 0, 0, .7);
+  color: rgb(251, 75, 75);
 }
 
 .el-muted-small {
   color: #a3a3a37a;
   font-size: 10px;
+}
+
+.global-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid #292929;
+  border-radius: 12px;
+  background: #1c1c1c;
+  color: #f5f5f5ca;
+  font-size: 13px;
+}
+
+.save-button {
+  display: flex;
+  min-height: 52px;
+  justify-content: center;
+  align-items: center;
+  color: #000;
+  font-weight: 700;
+  background-color: #e5e5e5b0;
+  border-radius: 11px;
+  margin-top: 20px;
+}
+
+.small-save-button {
+  display: flex;
+  min-height: 34px;
+  max-width: 32%;
+  padding-inline: 12px;
+  justify-content: center;
+  align-items: center;
+  color: #000;
+  font-weight: bold;
+  font-size: 14px;
+  background-color: #e5e5e5b0;
+  border-radius: 11px;
+}
+
+.el-disabled {
+  opacity: 50%;
 }

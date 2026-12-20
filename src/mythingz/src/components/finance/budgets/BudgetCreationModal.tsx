@@ -24,7 +24,7 @@ export function BudgetCreationModal({
       <div className="budget-creation-sheet">
         <header className="budget-creation-header">
           <h1 className="budget-creation-heading">{title}</h1>
-          <button type="button" onClick={onClose} className="budget-creation-close">
+          <button type="button" onClick={onClose} className="global-button">
             Cancel
           </button>
         </header>

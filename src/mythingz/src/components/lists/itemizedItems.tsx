@@ -7,7 +7,6 @@ export function ItemizedItemsEditor({
   onItemsChange,
   showPricing = true,
   showQuantity = true,
-  monochrome = false,
   showTotal = true,
   itemsLabel = 'LIST ITEMS',
   totalLabel = 'Total',
@@ -16,7 +15,6 @@ export function ItemizedItemsEditor({
   onItemsChange: Dispatch<SetStateAction<ItemizedItem[]>>;
   showPricing?: boolean;
   showQuantity?: boolean;
-  monochrome?: boolean;
   showTotal?: boolean;
   itemsLabel?: string;
   totalLabel?: string;
@@ -121,11 +119,9 @@ export function ItemizedItemsEditor({
           focusNewItem.current = true;
           onItemsChange((current) => [...current, createEmptyItemizedItem()]);
         }}
-        className={`itemized-editor-add${monochrome ? ' itemized-editor-add--monochrome' : ''}`}
+        className="global-button"
       >
-        <span className="itemized-editor-add-text">
-          ＋  Add item
-        </span>
+        ＋  Add item
       </button>
       {showTotal ? (
         <span className="itemized-editor-total">

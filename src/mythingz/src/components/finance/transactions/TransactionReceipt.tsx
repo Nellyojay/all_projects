@@ -310,7 +310,7 @@ export function TransactionReceipt({ transaction, onClose, onChanged }: Transact
             className="receipt-close transaction-receipt-closeButton"
 
           >
-            ×
+            X
           </button>
           <header className="transaction-receipt-header">
             <strong className="transaction-receipt-brandName">myThings</strong>
@@ -420,13 +420,13 @@ export function TransactionReceipt({ transaction, onClose, onChanged }: Transact
 
           <div className="receipt-divider transaction-receipt-divider" />
           <footer className="transaction-receipt-footer">Thank you for using myThings!</footer>
-          <p className="receipt-secondary transaction-receipt-disclaimer">
+          <p className="receipt-secondary transaction-receipt-disclaimer pb-2">
             Personal transaction record; not verified by a bank or mobile-money provider.
           </p>
           <button
             type="button"
             onClick={printReceipt}
-            className="app-button app-button--text-only"
+            className="global-button w-full"
           >
             Download Receipt
           </button>
@@ -447,7 +447,7 @@ export function TransactionReceipt({ transaction, onClose, onChanged }: Transact
                     </span>
                   )}
                   {savedAllocations.length ? (
-                    <span className="transaction-receipt-refundHint">
+                    <span className="transaction-receipt-refundHint mb-2">
                       {money(remainingTrxAmount)} remains unallocated.
                     </span>
                   ) : null}
@@ -491,14 +491,14 @@ export function TransactionReceipt({ transaction, onClose, onChanged }: Transact
                         <button
                           type="button"
                           onClick={() => { setShowAllocationForm(false); setAllocationError(null); }}
-                          className="transaction-receipt-refundCancel"
+                          className="global-button"
                         >
                           Cancel
                         </button>
                         <button
                           type="submit"
                           disabled={allocationSaving || !allocationsLoaded}
-                          className="transaction-receipt-refundSave"
+                          className="small-save-button"
                         >
                           {allocationSaving ? 'Saving…' : budgetAllocatedTotal === 0 ? 'Leave unallocated' : 'Save allocation'}
                         </button>
@@ -509,7 +509,7 @@ export function TransactionReceipt({ transaction, onClose, onChanged }: Transact
                       type="button"
                       onClick={() => { setShowAllocationForm(true); setAllocationError(null); }}
                       disabled={!allocationsLoaded}
-                      className="transaction-receipt-refundOpen"
+                      className="global-button"
                     >
                       Allocate amount to a budget
                     </button>
@@ -545,10 +545,10 @@ export function TransactionReceipt({ transaction, onClose, onChanged }: Transact
                   />
                   {refundError ? <span role="alert" className="transaction-receipt-refundError">{refundError}</span> : null}
                   <div className="transaction-receipt-refundActions">
-                    <button type="button" onClick={() => setShowRefundForm(false)} className="transaction-receipt-refundCancel">
+                    <button type="button" onClick={() => setShowRefundForm(false)} className="global-button">
                       Cancel
                     </button>
-                    <button type="submit" disabled={refundSaving || !refundAmount} className="transaction-receipt-refundSave">
+                    <button type="submit" disabled={refundSaving || !refundAmount} className="small-save-button">
                       {refundSaving ? 'Saving…' : 'Save refund'}
                     </button>
                   </div>
@@ -557,7 +557,7 @@ export function TransactionReceipt({ transaction, onClose, onChanged }: Transact
                 <button
                   type="button"
                   onClick={() => { setShowRefundForm(true); setRefundError(null); }}
-                  className="transaction-receipt-refundOpen"
+                  className="global-button"
                 >
                   Record refund · {money(refundRemaining)} remaining
                 </button>
@@ -567,8 +567,8 @@ export function TransactionReceipt({ transaction, onClose, onChanged }: Transact
             <span role="alert" className="transaction-receipt-refundError">{refundError}</span>
           ) : null}
         </section>
-      </div>
-    </div>
+      </div >
+    </div >
   );
 }
 
