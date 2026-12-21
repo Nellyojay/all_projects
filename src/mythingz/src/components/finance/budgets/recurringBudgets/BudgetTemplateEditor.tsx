@@ -113,7 +113,6 @@ export function BudgetTemplateEditor({
         items={itemizedItems}
         onItemsChange={updateItems}
         showQuantity={false}
-        monochrome
         itemsLabel="BUDGET ITEMS"
         totalLabel="Budget total"
       />
