@@ -330,11 +330,11 @@ textarea::placeholder {
 }
 
 .el-active {
-  color: rgba(100, 255, 100, 0.618);
+  color: rgba(119, 250, 119, 0.671);
 }
 
 .el-reddish {
-  color: rgb(251, 75, 75);
+  color: rgba(251, 100, 100);
 }
 
 .el-muted-small {
@@ -363,7 +363,7 @@ textarea::placeholder {
   align-items: center;
   color: #000;
   font-weight: 700;
-  background-color: #e5e5e5b0;
+  background-color: #ffffffdc;
   border-radius: 11px;
   margin-top: 20px;
 }
@@ -378,7 +378,7 @@ textarea::placeholder {
   color: #000;
   font-weight: bold;
   font-size: 14px;
-  background-color: #e5e5e5b0;
+  background-color: #ffffffdc;
   border-radius: 11px;
 }
 

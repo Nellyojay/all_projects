@@ -389,7 +389,7 @@ export function SharedBudgetManager({
                 </span>
               </span>
               <span className="normal-budget-card-status">
-                <span className={`recurring-budget-status ${budget.status === 'active' ? 'el-active' : 'el-reddish'} text-sm`}>
+                <span className={`recurring-budget-status tracking-widest ${budget.status === 'active' ? 'el-active' : 'el-reddish'} text-sm`}>
                   {statusLabel(budget.status)}
                 </span>
                 <span aria-hidden="true" style={{ color: '#A3A3A3' }}>›</span>
@@ -523,15 +523,15 @@ export function SharedBudgetManager({
                           className="normal-budget-input normal-budget-input--allocation"
                         />
 
-                        <button type="button" onClick={() => void saveAllocation(item)} className="normal-budget-action">
+                        <button type="button" onClick={() => void saveAllocation(item)} className="global-button">
                           Update
                         </button>
-                        <button type="button" onClick={() => setEditingBudgetItemId(null)} className="normal-budget-action">
+                        <button type="button" onClick={() => setEditingBudgetItemId(null)} className="global-button">
                           X
                         </button>
                       </>
                     ) : (
-                      <button type="button" onClick={() => setEditingBudgetItemId(item.id)} className="normal-budget-action">
+                      <button type="button" onClick={() => setEditingBudgetItemId(item.id)} className="global-button">
                         Update Budget Amount
                       </button>
                     )}
@@ -551,18 +551,18 @@ export function SharedBudgetManager({
                 {' '}{money(selectedBudget.remaining_amount)} remaining.
               </p>
               <div className="normal-budget-review-actions">
-                <button type="button" onClick={() => void changeStatus(selectedBudget, true)} className="normal-budget-action">
+                <button type="button" onClick={() => void changeStatus(selectedBudget, true)} className="small-save-button">
                   Confirm close
                 </button>
-                <button type="button" onClick={() => setPendingClose(null)} className="normal-budget-action">Cancel</button>
+                <button type="button" onClick={() => setPendingClose(null)} className="global-button">Cancel</button>
               </div>
             </div>
           ) : selectedBudget.status === 'closed' ? (
-            <button type="button" onClick={() => void changeStatus(selectedBudget, false)} className="normal-budget-action normal-budget-close-action">
+            <button type="button" onClick={() => void changeStatus(selectedBudget, false)} className="global-button">
               Reopen budget
             </button>
           ) : (
-            <button type="button" onClick={() => setPendingClose(selectedBudget.id)} className="normal-budget-action normal-budget-close-action">
+            <button type="button" onClick={() => setPendingClose(selectedBudget.id)} className="global-button">
               Review and close budget
             </button>
           )}

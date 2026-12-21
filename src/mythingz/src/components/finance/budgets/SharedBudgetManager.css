@@ -22,10 +22,6 @@
   font: inherit;
 }
 
-.normal-budget-action--spaced {
-  margin-left: 12px;
-}
-
 .normal-budget-form-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));

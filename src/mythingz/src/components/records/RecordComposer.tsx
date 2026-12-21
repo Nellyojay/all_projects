@@ -336,7 +336,7 @@ export function RecordComposer({
       <div className="record-composer-sheet">
         <div className="record-composer-header">
           <h1 className="record-composer-heading">{titles[kind]}</h1>
-          <button onClick={close} type="button" className="record-composer-closeButton">
+          <button onClick={close} type="button" className="global-button">
             Cancel
           </button>
         </div>
