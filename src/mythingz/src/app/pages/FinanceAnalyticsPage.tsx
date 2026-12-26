@@ -97,7 +97,7 @@ export default function FinanceAnalyticsPage() {
     const balancePeriod = (balancePeriods ?? []).find((period) =>
       period.period_name.trim().toLowerCase() === formattedMonth.toLowerCase());
 
-    const monthTransactions = transactions.filter((transaction) => isInPeriod(transaction.date));
+    const monthTransactions = transactions.filter((transaction) => isInPeriod(transaction.created_at));
     const income = monthTransactions
       .filter((transaction) => transaction.kind === 'income'
         && transaction.loan_id === null && transaction.refund_of_transaction_id === null)
@@ -107,16 +107,19 @@ export default function FinanceAnalyticsPage() {
         && transaction.refund_of_transaction_id !== null)
       .reduce((total, transaction) => total + transaction.amount, 0);
     const loanProceeds = monthTransactions
-      .filter((transaction) => transaction.kind === 'income' && transaction.loan_id !== null)
+      .filter((transaction) => transaction.kind === 'loan_receipt' && transaction.loan_id !== null)
       .reduce((total, transaction) => total + transaction.amount, 0);
+    const feesAndCharges = monthTransactions
+      .filter((transaction) => transaction.category === 'Fees and charges')
+      .reduce((total, transaction) => total + transaction.amount, 0)
     const expenses = monthTransactions
-      .filter((transaction) => transaction.kind === 'expense' && transaction.loan_id === null)
+      .filter((transaction) => transaction.kind === 'expense' && transaction.category !== 'Fees and charges')
       .reduce((total, transaction) => total + transaction.amount, 0);
     const loanRepayments = monthTransactions
-      .filter((transaction) => transaction.kind === 'expense' && transaction.loan_id !== null)
+      .filter((transaction) => transaction.kind === 'loan_repayment')
       .reduce((total, transaction) => total + transaction.amount, 0);
     const totalInflows = income + refunds + loanProceeds;
-    const totalOutflows = expenses + loanRepayments;
+    const totalOutflows = expenses + loanRepayments + feesAndCharges;
 
     const openingEntries = balancePeriod
       ? parseBalanceEntries(balancePeriod.opening_balance, 'Opening balances')
@@ -166,6 +169,7 @@ export default function FinanceAnalyticsPage() {
       refunds,
       loanProceeds,
       expenses,
+      feesAndCharges,
       loanRepayments,
       totalInflows,
       totalOutflows,
@@ -225,28 +229,36 @@ export default function FinanceAnalyticsPage() {
 
         <SectionTitle title="CASH FLOW STATEMENT" />
         <section className="finance-analysis-panel">
-          <h2>Cash received</h2>
-          <div className="finance-analysis-row">
-            <span>Income</span><span>{money(report.income)}</span>
+          <h2 className='text-center'>Inflows</h2>
+          <div className='cashflow'>
+            <div className="finance-analysis-row">
+              <span>Income</span><span>{money(report.income)}</span>
+            </div>
+            <div className="finance-analysis-row">
+              <span>Refunds received</span><span>{money(report.refunds)}</span>
+            </div>
+            <div className="finance-analysis-row">
+              <span>Loan proceeds</span><span>{money(report.loanProceeds)}</span>
+            </div>
+            <div className="finance-analysis-row finance-analysis-total">
+              <strong>Total inflows</strong><strong>{money(report.totalInflows)}</strong>
+            </div>
           </div>
-          <div className="finance-analysis-row">
-            <span>Refunds received</span><span>{money(report.refunds)}</span>
-          </div>
-          <div className="finance-analysis-row">
-            <span>Loan proceeds</span><span>{money(report.loanProceeds)}</span>
-          </div>
-          <div className="finance-analysis-row finance-analysis-total">
-            <strong>Total inflows</strong><strong>{money(report.totalInflows)}</strong>
-          </div>
-          <h2>Cash spent</h2>
-          <div className="finance-analysis-row">
-            <span>Expenses, including transfer fees</span><span>{money(report.expenses)}</span>
-          </div>
-          <div className="finance-analysis-row">
-            <span>Loan repayments</span><span>{money(report.loanRepayments)}</span>
-          </div>
-          <div className="finance-analysis-row finance-analysis-total">
-            <strong>Total outflows</strong><strong>{money(report.totalOutflows)}</strong>
+
+          <h2 className='text-center'>Outflows</h2>
+          <div className='cashflow'>
+            <div className="finance-analysis-row">
+              <span>Expenses</span><span>{money(report.expenses)}</span>
+            </div>
+            <div className="finance-analysis-row">
+              <span>Fees and charges</span><span>{money(report.feesAndCharges)}</span>
+            </div>
+            <div className="finance-analysis-row">
+              <span>Loan repayments</span><span>{money(report.loanRepayments)}</span>
+            </div>
+            <div className="finance-analysis-row finance-analysis-total">
+              <strong>Total outflows</strong><strong>{money(report.totalOutflows)}</strong>
+            </div>
           </div>
           <div className="finance-analysis-row finance-analysis-net">
             <strong>Net cash flow</strong>

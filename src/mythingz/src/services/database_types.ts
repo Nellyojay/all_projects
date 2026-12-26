@@ -183,11 +183,10 @@ export type BudgetAlert = {
 
 export type Transaction = {
   id: number;
-  kind: 'expense' | 'income';
+  kind: 'expense' | 'income' | 'loan_repayment' | 'loan_receipt';
   title: string;
   category: string;
   amount: number;
-  date: string;
   created_at: string;
   notes: string;
   loan_id: number | null;
