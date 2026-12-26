@@ -114,7 +114,8 @@ export function RecurringBudgetManager({ dashboard = false }: { dashboard?: bool
   const comparisonSecond = periods.find((period) => String(period.id) === compareSecond);
   const periodUnallocated = selectedPeriod
     ? unallocated.filter((expense) =>
-      expense.date >= selectedPeriod.start_date && expense.date <= selectedPeriod.end_date,
+      expense.created_at.slice(0, 10) >= selectedPeriod.start_date
+      && expense.created_at.slice(0, 10) <= selectedPeriod.end_date,
     )
     : [];
 
@@ -261,7 +262,8 @@ export function RecurringBudgetManager({ dashboard = false }: { dashboard?: bool
       period={period}
       items={periodItems}
       unallocatedCount={unallocated.filter((expense) =>
-        expense.date >= period.start_date && expense.date <= period.end_date,
+        expense.created_at.slice(0, 10) >= period.start_date
+        && expense.created_at.slice(0, 10) <= period.end_date,
       ).length}
       onAdjustItem={(item) => void adjustItem(item)}
       onOpenExpense={openExpense}

@@ -13,7 +13,7 @@ export default function RecurringBudgetsPage() {
         <ScreenHeader
           title="Recurring Budgets"
           subtitle="Manage your repeating budgets"
-          action={{ label: '← Back', onPress: () => navigate(-1), compact: true }}
+          action={{ label: '← Back', onPress: () => navigate(-1) }}
         />
         <RecurringBudgetManager dashboard />
       </div>

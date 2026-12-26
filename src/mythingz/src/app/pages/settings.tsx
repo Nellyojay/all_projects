@@ -20,7 +20,7 @@ export default function SettingsScreen() {
         <ScreenHeader
           title="Your profile"
           subtitle="Make this space feel like yours"
-          action={{ label: 'PROUD.DEV', onPress: () => navigate('/intro'), compact: true }}
+          action={{ label: 'PROUD.DEV', onPress: () => navigate('/intro') }}
         />
         <div className="settings-profile">
           <div className="settings-avatar"><span className="settings-avatar-text">M</span></div>

@@ -89,7 +89,9 @@ function BudgetPeriodItemDetails({
           onClick={() => onOpenExpense(transaction.id)}
           className="recurring-budget-transaction-row"
         >
-          <span>{transaction.kind === 'income' ? 'Refund' : transaction.title} · {transaction.date}</span>
+          <span>
+            {transaction.kind === 'income' ? 'Refund' : transaction.title} · {transaction.created_at.slice(0, 10)}
+          </span>
           <span>
             {transaction.kind === 'income' ? '−' : ''}{money(transaction.allocated_amount)}
             {transaction.kind === 'income' ? ' refunded' : ''}

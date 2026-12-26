@@ -104,7 +104,7 @@ export function CreateAccountPage() {
         <ScreenHeader
           title="Create account"
           subtitle="Add a place where you keep your money"
-          action={{ label: 'Back', onPress: () => navigate(-1), compact: true }}
+          action={{ label: 'Back', onPress: () => navigate(-1) }}
         />
         <form onSubmit={(event) => void save(event)} className="account-form">
           <div className="app-panel account-form-panel">
