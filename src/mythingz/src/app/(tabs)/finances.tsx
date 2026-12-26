@@ -203,10 +203,10 @@ export default function FinancesScreen() {
         <div className="finance-segmented">
           {([
             ['transactions', 'Transactions'],
-            ['budgets', 'Budgets', ''],
-            ['loans', 'Loans', ` (${loans.length})`],
-            ['transfers', 'Transfers', ` (${transfers.length})`],
-          ] as const).map(([id, label, count]) => (
+            ['budgets', 'Budgets'],
+            ['loans', 'Loans'],
+            ['transfers', 'Transfers'],
+          ] as const).map(([id, label]) => (
             <button
               key={id}
               type="button"
@@ -214,7 +214,7 @@ export default function FinancesScreen() {
               className={`finance-segment${section === id ? ' finance-segment--active' : ''}`}
             >
               <span className={`finance-segment-text${section === id ? ' finance-segment-text--active' : ''}`}>
-                {label}{count ?? ''}
+                {label}
               </span>
             </button>
           ))}

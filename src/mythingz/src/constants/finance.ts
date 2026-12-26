@@ -1,12 +1,7 @@
 export const INCOME_CATEGORIES = [
   'Salary',
   'Allowance',
-  'Business income',
-  'Commission',
-  'Bonus',
   'Gift',
-  'Donation',
-  'Contribution',
   'Interest',
   'Refund',
   'Other',
@@ -14,12 +9,11 @@ export const INCOME_CATEGORIES = [
 
 export const EXPENSE_CATEGORIES = [
   'Expense',
+  'Saving',
+  'Bar',
   'Bill',
-  'Payment',
-  'Rent',
-  'Groceries',
+  'Food',
   'Transport',
-  'Utilities',
   'Healthcare',
   'Education',
   'Entertainment',
