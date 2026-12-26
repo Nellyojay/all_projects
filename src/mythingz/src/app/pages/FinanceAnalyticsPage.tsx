@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { accountBalancesApi } from '../../../../api/finance.api';
 import { ScreenHeader, SectionTitle } from '../../components/shared/ScreenHeader';
+import { Table, type TableRow } from '../../components/ui/table';
 import type { Json } from '../../../../types/database.types';
 import { useFinanceData } from '../../web/FinanceDataProvider';
 import '../../components/shared/theme.css';
@@ -177,6 +178,34 @@ export default function FinanceAnalyticsPage() {
     };
   }, [balancePeriods, formattedMonth, selectedMonth, transactions]);
 
+  const balanceTableRows: TableRow[] = report.accountBalances.map(({
+    accountId,
+    accountName,
+    accountType,
+    opening,
+    closing,
+  }) => ({
+    key: accountId,
+    cells: [
+      <>
+        {accountName}<span>{accountType}</span>
+      </>,
+      opening === null ? '—' : money(opening),
+      closing === null ? '—' : money(closing),
+    ],
+  }));
+  if (balanceTableRows.length) {
+    balanceTableRows.push({
+      key: 'all-accounts',
+      className: 'finance-analysis-table-total',
+      cells: [
+        'All accounts',
+        report.openingBalance === null ? '—' : money(report.openingBalance),
+        report.closingBalance === null ? '—' : money(report.closingBalance),
+      ],
+    });
+  }
+
   return (
     <div className="finance-analysis-page app-screen">
       <div className="app-scroll-content">
@@ -272,37 +301,12 @@ export default function FinanceAnalyticsPage() {
         <SectionTitle title="ACCOUNT BALANCES" />
         {report.accountBalances.length ? (
           <div className="finance-analysis-panel finance-analysis-table-wrap">
-            <table className="finance-analysis-table">
-              <thead>
-                <tr>
-                  <th scope="col">Account</th>
-                  <th scope="col">Opening</th>
-                  <th scope="col">Closing</th>
-                </tr>
-              </thead>
-              <tbody>
-                {report.accountBalances.map(({
-                  accountId,
-                  accountName,
-                  accountType,
-                  opening,
-                  closing,
-                }) => (
-                  <tr key={accountId}>
-                    <th scope="row">
-                      {accountName}<span>{accountType}</span>
-                    </th>
-                    <td>{opening === null ? '—' : money(opening)}</td>
-                    <td>{closing === null ? '—' : money(closing)}</td>
-                  </tr>
-                ))}
-                <tr className="finance-analysis-table-total">
-                  <th scope="row">All accounts</th>
-                  <td>{report.openingBalance === null ? '—' : money(report.openingBalance)}</td>
-                  <td>{report.closingBalance === null ? '—' : money(report.closingBalance)}</td>
-                </tr>
-              </tbody>
-            </table>
+            <Table
+              className="finance-analysis-table"
+              headers={['Account', 'Opening', 'Closing']}
+              rows={balanceTableRows}
+              rowHeaderColumn={0}
+            />
           </div>
         ) : (
           <div className="finance-analysis-panel finance-analysis-empty">
