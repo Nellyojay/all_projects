@@ -65,16 +65,16 @@
 }
 
 .screen-header-action-text {
-  color: #202020d2;
-  font-size: 18px;
+  color: #000;
+  font-size: 12px;
   font-weight: 700;
 }
 
-.screen-header-action-text--compact {
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.4px;
-  white-space: nowrap;
+.screen-header-action-icon {
+  display: flex;
+  width: 20px;
+  height: 20px;
+  color: #000
 }
 
 .screen-header-intro-link {

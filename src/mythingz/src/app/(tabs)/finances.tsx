@@ -174,6 +174,18 @@ export default function FinancesScreen() {
         <ScreenHeader
           title="Finances"
           subtitle={new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}
+          action={{
+            label: 'View financial analysis',
+            onPress: () => navigate('/finances/analytics'),
+            icon: (
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 19V5" />
+                <path d="M4 19h17" />
+                <path d="m7 15 4-4 3 2 6-7" />
+                <path d="M16 6h4v4" />
+              </svg>
+            ),
+          }}
         />
         {financeDataLoading ? <p role="status">Loading finance data…</p> : null}
         {financeDataError ? <p role="alert">{financeDataError}</p> : null}

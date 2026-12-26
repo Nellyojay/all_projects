@@ -12,6 +12,7 @@ import { RecordDetailsModalProvider } from './mythingz/src/components/records/Re
 import { CreateAccountPage } from './mythingz/src/components/finance/accounts/account';
 import SettingsScreen from './mythingz/src/app/pages/settings';
 import RecurringBudgetsPage from './mythingz/src/app/pages/RecurringBudgetsPage';
+import FinanceAnalyticsPage from './mythingz/src/app/pages/FinanceAnalyticsPage';
 import { UserDataProvider } from './mythingz/src/web/UserDataProvider';
 import { FinanceDataProvider } from './mythingz/src/web/FinanceDataProvider';
 import { BudgetDataProvider } from './mythingz/src/web/BudgetDataProvider';
@@ -138,6 +139,7 @@ const router = createHashRouter([
     children: [
       { index: true, Component: HomeScreen },
       { path: 'finances', Component: FinancesScreen },
+      { path: 'finances/analytics', Component: FinanceAnalyticsPage },
       { path: 'finances/recurring-budgets', Component: RecurringBudgetsPage },
       { path: 'finances/accounts/new', Component: CreateAccountPage },
       { path: 'calendar', Component: CalendarScreen },

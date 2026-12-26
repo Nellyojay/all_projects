@@ -26,6 +26,11 @@ export type Database = {
         current_balance: number;
         is_default: boolean;
       }, 'user_id' | 'name' | 'type'>;
+      account_balances: Table<OwnedId & {
+        period_name: string;
+        opening_balance: Json;
+        closing_balance: Json;
+      }, 'user_id' | 'period_name' | 'opening_balance' | 'closing_balance'>;
       loans: Table<OwnedId & TimestampColumns & {
         lender: string;
         principal: number;

@@ -1,11 +1,12 @@
 import { useNavigate } from 'react-router-dom';
+import type { ReactNode } from 'react';
 import './ScreenHeader.css';
 
 type Props = {
   title: string;
   subtitle?: string;
   profile?: boolean;
-  action?: { label: string; onPress: () => void; compact?: boolean };
+  action?: { label: string; onPress: () => void; icon?: ReactNode };
 };
 
 export function ScreenHeader({ title, subtitle, profile, action }: Props) {
@@ -20,11 +21,15 @@ export function ScreenHeader({ title, subtitle, profile, action }: Props) {
         <button
           type="button" aria-label={action.label}
           onClick={action.onPress}
-          className={`screen-header-action${action.compact ? ' screen-header-action--compact' : ''}`}
+          className="small-save-button"
         >
-          <span className={`screen-header-action-text${action.compact ? ' screen-header-action-text--compact' : ''}`}>
-            {action.label}
-          </span>
+          {action.icon ? (
+            <span className="screen-header-action-icon" aria-hidden="true">{action.icon}</span>
+          ) : (
+            <span className="screen-header-action-text">
+              {action.label}
+            </span>
+          )}
         </button>
       ) : profile ? (
         <button
