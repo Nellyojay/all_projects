@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import {
   getRefundableAmount,
-  saveBudgetRefund,
+  trxRefund,
   saveTransactionBudgetAllocations,
 } from '../../../services/database';
 import type { Transaction, Transfer } from '../../../services/database';
@@ -266,7 +266,7 @@ export function TransactionReceipt({ transaction, onClose, onChanged }: Transact
     setRefundSaving(true);
     setRefundError(null);
     try {
-      await saveBudgetRefund(transaction.id, Number(refundAmount));
+      await trxRefund(transaction.id, Number(refundAmount));
       setRefundRemaining(0);
     } catch (reason) {
       console.error('Unable to record expense refund', reason);

@@ -36,7 +36,6 @@ function isJsonObject(value: Json): value is { [key: string]: Json | undefined }
 
 function parseBalanceEntries(value: Json, fieldName: string) {
   if (!value) return;
-  console.log("Parseing value", value)
   if (!Array.isArray(value)) {
     return { entries: [] as AccountBalanceEntry[], error: `${fieldName} must be an array.` };
   }
@@ -133,15 +132,18 @@ export default function FinanceAnalyticsPage() {
     const balancesByAccount = new Map<string, AccountPeriodBalances>();
     if (openingEntries) {
       for (const entry of openingEntries.entries) {
-        balancesByAccount.set(entry.accountId, {
+        const account = balancesByAccount.get(entry.accountId) ?? {
           accountId: entry.accountId,
           accountName: entry.accountName,
           accountType: entry.accountType,
-          opening: entry.balance ?? null,
+          opening: null,
           closing: null,
-        });
+        };
+        account.opening = entry.balance;
+        balancesByAccount.set(entry.accountId, account);
       }
-    } else if (closingEntries) {
+    }
+    if (closingEntries) {
       for (const entry of closingEntries.entries) {
         const account = balancesByAccount.get(entry.accountId) ?? {
           accountId: entry.accountId,

@@ -106,7 +106,7 @@ export async function getRefundableAmount(transactionId: number) {
   return Math.max(0, transaction.amount - refunded);
 }
 
-export async function saveBudgetRefund(
+export async function trxRefund(
   originalTransactionId: number,
   amount: number,
   notes = '',
@@ -137,85 +137,114 @@ export async function saveBudgetRefund(
     budgets.find((budget) => budget.id === allocation.budget_id)?.status === 'closed')) {
     throw new Error('Reopen the closed budget period before allocating this refund so its history is corrected intentionally.');
   }
-  const refundTransaction = await transactionsApi.create({
-    kind: 'income',
-    title: `Refund · ${original.title}`,
-    category: 'Refund',
-    amount,
-    date: today(),
-    notes: [`Refund for transaction #${originalTransactionId}`, notes.trim()].filter(Boolean).join('\n\n'),
-    account_id: original.account_id,
-    refund_of_transaction_id: originalTransactionId,
-  });
-  const refund = await budgetsApi.transactionRefunds.create({
-    original_transaction_id: originalTransactionId,
-    refund_transaction_id: refundTransaction.id,
-    amount,
-    created_at: currentTimestamp(),
-  });
-  const [periodRefundAllocations, itemRefundAllocations] = await Promise.all([
-    budgetsApi.budgetRefundAllocations.list(),
-    budgetsApi.itemRefundAllocations.list(),
-  ]);
-  const priorRefundIds = new Set(refunds
-    .filter((refund) => refund.original_transaction_id === originalTransactionId)
-    .map((refund) => refund.id));
-  const capacities = originalAllocations.map((allocation) => {
-    const previousAllocations = allocation.period_item_id === null
-      ? itemRefundAllocations.filter((row) => row.budget_item_id === allocation.budget_item_id)
-      : periodRefundAllocations.filter((row) => row.period_item_id === allocation.period_item_id);
-    const previouslyRefunded = previousAllocations
-      .filter((row) => priorRefundIds.has(row.refund_id))
-      .reduce((sum, row) => sum + row.amount, 0);
-    return {
-      budgetItemId: allocation.budget_item_id,
-      periodItemId: allocation.period_item_id,
-      amount: Math.max(0, allocation.amount - previouslyRefunded),
-    };
-  }).filter((allocation) =>
-    (allocation.periodItemId !== null || allocation.budgetItemId !== null)
-    && allocation.amount > 0);
-  const totalAllocated = capacities.reduce((sum, allocation) => sum + allocation.amount, 0);
-  let allocateTotal = Math.min(amount, totalAllocated);
-  if (allocateTotal > 0) {
-    const denominator = BigInt(totalAllocated);
-    const portions = capacities.map((allocation) => {
-      const numerator = BigInt(allocateTotal) * BigInt(allocation.amount);
-      return {
-        ...allocation,
-        amount: Number(numerator / denominator),
-        remainder: numerator % denominator,
-      };
+  let refundTransactionId: number | null = null;
+  let refundId: number | null = null;
+  try {
+    const refundTransaction = await transactionsApi.create({
+      kind: 'income',
+      title: `Refund · ${original.title}`,
+      category: 'Refund',
+      amount,
+      notes: [`Refund for transaction #${originalTransactionId}`, notes.trim()].filter(Boolean).join('\n\n'),
+      account_id: original.account_id,
+      refund_of_transaction_id: originalTransactionId,
     });
-    let remainder = allocateTotal - portions.reduce((sum, allocation) => sum + allocation.amount, 0);
-    portions.sort((left, right) =>
-      left.remainder === right.remainder
-        ? (left.budgetItemId ?? 0) - (right.budgetItemId ?? 0)
-        : left.remainder > right.remainder ? -1 : 1);
-    for (let index = 0; index < portions.length && remainder > 0; index += 1) {
-      portions[index].amount += 1;
-      remainder -= 1;
-    }
-    for (const portion of portions) {
-      if (portion.amount <= 0) continue;
-      if (portion.periodItemId !== null) {
-        await budgetsApi.budgetRefundAllocations.create({
-          refund_id: refund.id,
-          period_item_id: portion.periodItemId,
-          amount: portion.amount,
-        });
-      } else if (portion.budgetItemId !== null) {
-        await budgetsApi.itemRefundAllocations.create({
-          refund_id: refund.id,
-          budget_item_id: portion.budgetItemId,
-          amount: portion.amount,
-        });
+    refundTransactionId = refundTransaction.id;
+    const refund = await budgetsApi.transactionRefunds.create({
+      original_transaction_id: originalTransactionId,
+      refund_transaction_id: refundTransaction.id,
+      amount,
+      created_at: currentTimestamp(),
+    });
+    refundId = refund.id;
+    const [periodRefundAllocations, itemRefundAllocations] = await Promise.all([
+      budgetsApi.budgetRefundAllocations.list(),
+      budgetsApi.itemRefundAllocations.list(),
+    ]);
+    const priorRefundIds = new Set(refunds
+      .filter((refund) => refund.original_transaction_id === originalTransactionId)
+      .map((refund) => refund.id));
+    const capacities = originalAllocations.map((allocation) => {
+      const previousAllocations = allocation.period_item_id === null
+        ? itemRefundAllocations.filter((row) => row.budget_item_id === allocation.budget_item_id)
+        : periodRefundAllocations.filter((row) => row.period_item_id === allocation.period_item_id);
+      const previouslyRefunded = previousAllocations
+        .filter((row) => priorRefundIds.has(row.refund_id))
+        .reduce((sum, row) => sum + row.amount, 0);
+      return {
+        budgetItemId: allocation.budget_item_id,
+        periodItemId: allocation.period_item_id,
+        amount: Math.max(0, allocation.amount - previouslyRefunded),
+      };
+    }).filter((allocation) =>
+      (allocation.periodItemId !== null || allocation.budgetItemId !== null)
+      && allocation.amount > 0);
+    const totalAllocated = capacities.reduce((sum, allocation) => sum + allocation.amount, 0);
+    const allocateTotal = Math.min(amount, totalAllocated);
+    if (allocateTotal > 0) {
+      const denominator = BigInt(totalAllocated);
+      const portions = capacities.map((allocation) => {
+        const numerator = BigInt(allocateTotal) * BigInt(allocation.amount);
+        return {
+          ...allocation,
+          amount: Number(numerator / denominator),
+          remainder: numerator % denominator,
+        };
+      });
+      let remainder = allocateTotal - portions.reduce((sum, allocation) => sum + allocation.amount, 0);
+      portions.sort((left, right) =>
+        left.remainder === right.remainder
+          ? (left.budgetItemId ?? 0) - (right.budgetItemId ?? 0)
+          : left.remainder > right.remainder ? -1 : 1);
+      for (let index = 0; index < portions.length && remainder > 0; index += 1) {
+        portions[index].amount += 1;
+        remainder -= 1;
       }
-      if (portion.periodItemId !== null) await updateBudgetThresholdAlerts(portion.periodItemId);
-      if (portion.budgetItemId !== null) await updateSharedBudgetThresholdAlerts(portion.budgetItemId);
+      for (const portion of portions) {
+        if (portion.amount <= 0) continue;
+        if (portion.periodItemId !== null) {
+          await budgetsApi.budgetRefundAllocations.create({
+            refund_id: refund.id,
+            period_item_id: portion.periodItemId,
+            amount: portion.amount,
+          });
+        } else if (portion.budgetItemId !== null) {
+          await budgetsApi.itemRefundAllocations.create({
+            refund_id: refund.id,
+            budget_item_id: portion.budgetItemId,
+            amount: portion.amount,
+          });
+        }
+        if (portion.periodItemId !== null) await updateBudgetThresholdAlerts(portion.periodItemId);
+        if (portion.budgetItemId !== null) await updateSharedBudgetThresholdAlerts(portion.budgetItemId);
+      }
     }
+    return refundTransaction.id;
+  } catch (error) {
+    const rollbackErrors: string[] = [];
+    if (refundId !== null) {
+      try {
+        if (!await budgetsApi.transactionRefunds.delete(refundId)) {
+          rollbackErrors.push('Could not remove the refund record.');
+        }
+      } catch (rollbackError) {
+        rollbackErrors.push(rollbackError instanceof Error ? rollbackError.message : 'Unknown refund rollback error.');
+      }
+    }
+    if (refundTransactionId !== null) {
+      try {
+        if (!await transactionsApi.delete(refundTransactionId)) {
+          rollbackErrors.push('Could not remove the refund transaction.');
+        }
+      } catch (rollbackError) {
+        rollbackErrors.push(rollbackError instanceof Error ? rollbackError.message : 'Unknown transaction rollback error.');
+      }
+    }
+    if (rollbackErrors.length) {
+      throw new Error(`${error instanceof Error ? error.message : 'The refund could not be saved.'} Rollback failed: ${rollbackErrors.join(' ')}`);
+    }
+    throw error;
   }
-  return refundTransaction.id;
 }
 
 export async function createNormalBudget(draft: NormalBudgetDraft) {
