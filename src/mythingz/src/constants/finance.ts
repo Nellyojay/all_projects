@@ -18,6 +18,7 @@ export const EXPENSE_CATEGORIES = [
   'Education',
   'Entertainment',
   'Shopping',
+  'Unallocated',
   'Other',
 ] as const;
 
